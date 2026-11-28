@@ -143,6 +143,20 @@ echo "$TOKEN" | tuvl deploy --token-stdin             # in CI: the token from st
 
 The token is never an argument and never printed, and it is sent only over https (plain http only to `localhost`).
 
+### When a deploy waits for approval
+
+From 2.1.1, a person at a terminal, or CI (`CI=true` or `GITHUB_ACTIONS=true`), deploys directly. Run by a recognised
+coding agent, or with no terminal outside CI, `tuvl deploy` keeps the archive under `.tuvl/deploy/`, prints its digest and
+exits 3. A person then runs, in their own terminal:
+
+```bash
+tuvl approve deploy <digest>     # that archive, to that cloud, once, within 30 minutes
+```
+
+and the deploy of exactly that archive goes through. A deploy from cron, or from a CI system that sets neither variable,
+needs `CI=true` set for that job. Do not set `CI` in a coding agent's shell: see
+[what the gates stop](../internals/coding-agents.md#what-each-agent-reads).
+
 | Option | What it does |
 |---|---|
 | `--url URL` | The cloud to deploy to (default `https://cloud.tuvl.io`, or `TUVL_CLOUD_URL`). |
