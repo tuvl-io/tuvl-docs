@@ -8,6 +8,49 @@ journaled**, and projects are built **spec-first**. The full list of changes is 
     tuvl is licensed under the **Apache License, Version 2.0**, which includes an express patent grant.
     Using, modifying and selling software built on tuvl is free. [The license](license.md)
 
+## New in 2.1.1
+
+**Coding agents get tuvl's knowledge and stop at the decisions that belong to a person.** Also safer dependency minimums.
+Install it with `uv tool install "tuvl[standard]==2.1.1"` (or `pip install "tuvl[standard]==2.1.1"`).
+
+!!! warning "Before you upgrade from 2.1.0"
+    - **`tuvl deploy` can now stop for approval.** Run by a coding agent, or by a script with no terminal and neither
+      `CI=true` nor `GITHUB_ACTIONS=true`, it exits 3 until a person runs `tuvl approve deploy DIGEST`. A deploy from
+      cron, or from a CI system that sets neither variable, is affected. A person at a terminal and GitHub Actions see no
+      change.
+    - **`cryptography>=50.0.0` is required.** An environment that pins an older one has to lift the pin.
+
+    Nothing in your YAML has to change. In a project, run `tuvl update skills` to get the new skills.
+
+**Security**
+
+- **Safer dependency minimums.** `cryptography>=50.0.0` and `opentelemetry-api>=1.45.2`. The 2.1.0 lockfile already used
+  fixed versions, but the declared minimums still let an environment keep or pick a version with a known vulnerability.
+
+**Coding agents**
+
+- **The tuvl agent, for every coding agent.** Two new skills, `tuvl-agent` and `tuvl-install`, and a plugin for Claude
+  Code, Codex, GitHub Copilot CLI, Cursor, Gemini CLI and Antigravity at
+  [tuvl-io/tuvl-agents](https://github.com/tuvl-io/tuvl-agents). `tuvl init` also writes `GEMINI.md`.
+  [Coding agents](internals/coding-agents.md)
+- **Approvals only a person can give.** `tuvl approve spec` refuses inside a recognised agent's shell, and a deploy an
+  agent starts waits for `tuvl approve deploy`. These checks stop an agent acting on its own initiative. They are not a
+  security boundary, and an agent recognised only by having no terminal is not held at `tuvl deploy` when `CI=true` is set
+  in its shell. [What each agent reads](internals/coding-agents.md#what-each-agent-reads)
+- **Model tiers per task.** `tuvl use agent <agent> --tier light=… --tier standard=… --tier deep=…` picks the model for
+  each task `tuvl generate code --spec` runs.
+
+**Command line**
+
+- **`tuvl upgrade self`** moves this machine's tuvl to another version from PyPI. It shows the command and how to undo it,
+  and a person confirms by typing the version. `--check` changes nothing; only `--to` moves to an older version.
+  [CLI reference](internals/cli.md)
+
+**Packaging**
+
+- The website is [tuvl.org](https://tuvl.org). README links work on PyPI, and `tuvl-insight` has project links there.
+- `@tuvl/client` 2.1.1 is released alongside; its code is the same as in 2.1.0.
+
 ## New in 2.1.0
 
 **Production IAM, an environment manifest, a thinner engine, `tuvl deploy`, and a security and reliability review.** Install it with
