@@ -19,6 +19,8 @@ except the parts that need judgement.
 
   | Skill | Use it when |
   |---|---|
+  | `tuvl-agent` | **first** — which route a request takes, which skills to read, when it is done and what waits for a person |
+  | `tuvl-install` | checking the machine, installing or upgrading tuvl |
   | `tuvl-spec` | writing or changing `specs/<name>.md` |
   | `tuvl-plan` | writing and maintaining the task list from a checked spec |
   | `tuvl-task-loop` | **always** — the core loop for implementing tasks |
@@ -35,6 +37,12 @@ except the parts that need judgement.
 - **`--json` on every read command** (`lint project`, `list tasks`, `show drift`, `run tests`, `list runs`, …), with
   documented schemas.
 - **`tuvl serve mcp`** — the same operations as MCP tools over stdio.
+
+## The tuvl agent plugin and the approval gates
+
+From 2.1.1 the tuvl agent is also a plugin, for the work before a project exists, and some actions wait for a person:
+spec approval, a deploy an agent starts, and upgrading tuvl. [Coding agents and the tuvl agent](../internals/coding-agents.md)
+lists the install command for each coding agent, how tuvl recognises it, and what the gates do not stop.
 
 ## Connect `tuvl serve mcp`
 

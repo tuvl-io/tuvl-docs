@@ -64,6 +64,19 @@ Verify the installation:
 tuvl --version
 ```
 
+### Moving to another version
+
+From 2.1.1, tuvl can move itself, whether it was installed with `uv tool`, pipx or into a virtual environment:
+
+```bash
+tuvl upgrade self --check        # the plan and how to undo it; changes nothing
+tuvl upgrade self                # the latest stable; you confirm by typing the version
+tuvl upgrade self --to 2.1.0     # a chosen version, older ones too
+```
+
+It needs a person at a terminal. On 2.1.0 or older, use your installer. Afterwards run `tuvl update skills` in each
+project.
+
 ## Installing tuvl as a Project Dependency
 
 For projects that embed the engine directly:

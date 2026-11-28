@@ -950,7 +950,9 @@ does not include Postgres, so point `POSTGRES_HOST` at yours. More: [Shipping to
 
 !!! info "Or let a tuvl cloud run it"
     `tuvl deploy` sends the project to a hosted tuvl cloud with a client token from its operator, so there is no image
-    or cluster to operate. [Deploy to a tuvl cloud](shipping.md#tuvl-deploy-deploy-to-a-tuvl-cloud)
+    or cluster to operate. A deploy that a coding agent starts
+    [waits for your approval](shipping.md#when-a-deploy-waits-for-approval).
+    [Deploy to a tuvl cloud](shipping.md#tuvl-deploy-deploy-to-a-tuvl-cloud)
 
 ### Optional: list it in the catalogue
 
