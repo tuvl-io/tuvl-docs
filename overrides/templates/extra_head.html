@@ -1,7 +1,2 @@
-<script async src="https://www.googletagmanager.com/gtag/js?id=G-7NBSPKBZSP"></script>
-<script>
-  window.dataLayer = window.dataLayer || [];
-  function gtag(){dataLayer.push(arguments);}
-  gtag('js', new Date());
-  gtag('config', 'G-7NBSPKBZSP');
-</script>
+{# Privacy choices: Google Analytics loads only after the visitor accepts. The path is relative so the same build works at tuvl.dev and tuvl.org/docs. #}
+<script src="{{ 'javascripts/consent.js' | url }}" data-ga="G-7NBSPKBZSP" data-notes="docs"></script>
