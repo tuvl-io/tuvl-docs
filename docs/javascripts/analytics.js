@@ -1,4 +1,4 @@
-// tuvl Docs: GA4 events. gtag is loaded by overrides/templates/extra_head.html.
+// tuvl Docs: GA4 events. consent.js loads gtag only after the visitor accepts; until then these do nothing.
 // Every listener is delegated on document, so it keeps working whatever the theme re-renders.
 (function () {
   function track(name, params) {
@@ -8,7 +8,7 @@
 
   var path = location.pathname.replace(/^\/+|\/+$/g, '');
   var section = path.split('/')[0] || 'home';
-  if (typeof gtag === 'function') gtag('set', { site_id: 'docs', content_group: section });
+  window.tuvlAnalyticsDefaults = { site_id: 'docs', content_group: section };
 
   // Outbound links: where do readers go next?
   var destinations = [
