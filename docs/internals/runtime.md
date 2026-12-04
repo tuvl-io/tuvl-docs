@@ -186,10 +186,25 @@ Behind an ingress, `--forwarded-allow-ips` (`forwardedAllowIps` in the chart) na
 only `127.0.0.1`; `*` trusts every sender and lets a client spoof its address. `--limit-max-requests`
 restarts a worker after that many requests. The `Server` response header is off.
 
+`tuvl serve app --bundle` serves a verified [`.tuvlpkg`](bundles.md#serving-a-bundle) instead of a project
+directory. It runs uvicorn inside the `tuvl` process, one worker, so that the extracted files are removed at
+shutdown.
+
 The chart runs the pod as a non-root user with no privilege escalation, every capability dropped and the
 runtime-default seccomp profile (`securityContext` in `values.yaml`). `readOnlyRootFilesystem` is off by
 default because some admin features write under `/app`; turn it on once yours do not (a writable `/tmp` is
 mounted when it is on).
+
+### Datasource connections
+
+A `DataSource` `connection` takes either its parts (`host`, `port`, `database`, `username`,
+`password`) or a standard `url` (`postgresql://user:pass@host:6432/db?sslmode=require`). A `host` that is
+a directory path is a Unix socket directory (`host: /run/postgresql`). Under `pooling`, `min_size` and
+`max_size` size the pool, `poolclass: NullPool` leaves pooling to an external pooler, and
+`statement_cache_size: 0` makes asyncpg work behind PgBouncer in transaction mode; `command_timeout`,
+`server_settings` and `ssl` go to asyncpg. A `RedisConfig` (or `type: redis` datasource) takes
+`connection.url` too: `redis://`, `rediss://` or `unix:///path/to/redis.sock?db=0`. Model clients keep
+httpx's standard proxy variables and each AgentModel's `api_base`.
 
 ## Scheduler
 

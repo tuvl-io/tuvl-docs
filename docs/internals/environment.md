@@ -69,8 +69,29 @@ found in the YAML, each marked set, missing or undeclared.
 
 An existing `values.yaml` is kept unless you pass `--force`, as before.
 
+A [plugin bundle](bundles.md) carries the variables as names and flags in its manifest
+(`declared_env_vars`), never values: a host reads from it what it has to provide.
+
+### Bundle keys
+
+Each is read when the matching option is not given. The value is the base64 key or the path of a file holding it.
+
+| Variable | Option | Read by |
+|---|---|---|
+| `TUVL_BUNDLE_SIGN_KEY` | `--sign-key` | `tuvl ship --format bundle` |
+| `TUVL_BUNDLE_ENCRYPT_TO` | `--encrypt-to` | `tuvl ship --format bundle` |
+| `TUVL_BUNDLE_VERIFY_KEY` | `--verify-key` | `tuvl serve app --bundle` |
+| `TUVL_BUNDLE_DECRYPT_KEY` | `--decrypt-key` | `tuvl serve app --bundle`, `tuvl verify bundle` |
+
+These variables are never taken from a `.env` file. `tuvl serve app --bundle` reads the two it uses from the
+process environment, not from `--env-file`.
+
 ## Production
 
 A production server refuses to start while a variable declared `required` is unset, and names every one
 that is missing. Models are checked the same way (a missing provider key stops the start); the
 manifest extends that to any variable you decide the project cannot run without.
+
+A bundle is served with the process environment plus `--env-file`; no `.env` in the current directory is used,
+and a bundle carries none. It needs every required variable and `TUVL_SIGNING_KEY`.
+An embedding host that calls `BundleRuntime` passes the environment itself, and no `.env` is loaded.

@@ -1,6 +1,7 @@
 # Shipping to production
 
-`tuvl ship` turns a project into a container image and a Helm chart, or into a runnable archive. It is the
+`tuvl ship` turns a project into a container image and a Helm chart, a runnable archive, or a signed
+[plugin bundle](#plugin-bundles). It is the
 same gate as CI: nothing ships that does not validate.
 
 ```bash
@@ -81,6 +82,28 @@ install, about 65 MB of Python packages instead of the 320 MB of 2.0.0b4.
 | `--strict` | Treat validation warnings as errors |
 | `--extra NAME` | Also install a tuvl extra (`mcp`, `redis`, `vector`, `otel-grpc`). Repeatable |
 | `--with-laya` / `--without-laya` | Include the Laya decision server in the chart. Default: on when an AgentModel uses `provider: laya` |
+
+## Plugin bundles
+
+`--format bundle` writes one file, `dist/<name>-<version>.tuvlpkg`: the runtime contracts, the Python `code`
+agents and the locks, signed with Ed25519 and encrypted to the host that will run it. No `.env`, key, spec or
+test enters it, and a hardcoded credential stops the ship.
+
+```bash
+tuvl generate key --type bundle-sign --write -o ~/.tuvl/keys/sign        # sign.key, sign.pub
+tuvl generate key --type bundle-encrypt --write -o ~/.tuvl/keys/host     # the host keeps host.key
+
+tuvl ship --format bundle --sign-key ~/.tuvl/keys/sign.key --encrypt-to ~/.tuvl/keys/host.pub
+
+# on the host
+tuvl verify bundle app-0.1.0.tuvlpkg --verify-key sign.pub --decrypt-key host.key
+tuvl serve app --bundle app-0.1.0.tuvlpkg --verify-key sign.pub --decrypt-key host.key --env-file prod.env
+```
+
+A bundle is served only after its signature and files check out, in production mode, with no dev routes and no
+Insight. It takes nothing from a `.env` in the directory it is started in: pass `--env-file`. Shipping needs
+`--encrypt-to`, or `--no-encrypt` on purpose. Keys, the wire format and running a bundle
+from your own Python host: [Plugin bundles](../internals/bundles.md).
 
 ## Deploy
 
@@ -208,6 +231,7 @@ To run the app yourself instead, deploy the chart that `tuvl ship` writes with `
 ## See also
 
 - [CLI reference](../internals/cli.md)
+- [Plugin bundles](../internals/bundles.md)
 - [Blob Storage](../internals/storage.md)
 - [AI Models](../configuration/agents.md)
 - [Installation](installation.md)

@@ -62,7 +62,7 @@ Package the project for production — validate, containerize, and emit a Helm c
 | `--project-dir`, `-d` | DIRECTORY | `.` | Path to the tuvl project directory (contains config.yaml, models/, workflows/, etc.). |
 | `--tag`, `-t` | TEXT |  | Image reference to build. Defaults to <project>:<version>. |
 | `--no-build`, `--no-image` |  |  | Write the Dockerfile and Helm chart but skip the docker build. |
-| `--format` | TEXT | `image` | image (a docker image and a Helm chart), archive (the runtime files as a project you run with uv) or both. |
+| `--format` | TEXT | `image` | image (a docker image and a Helm chart), archive (the runtime files as a project you run with uv), both, or bundle (a signed, encrypted .tuvlpkg plugin bundle). |
 | `--archive-format` | TEXT | `tar.gz` | tar.gz or zip. |
 | `--out` | PATH | `dist` | Where the archive is written. |
 | `--allow-incomplete` |  |  | Ship although some spec tasks are not done. |
@@ -72,6 +72,13 @@ Package the project for production — validate, containerize, and emit a Helm c
 | `--strict` |  |  | Treat validation warnings as errors. |
 | `--extra` | TEXT (repeatable) |  | Also install this tuvl extra (mcp, redis, vector) — for a feature the project turns on in a way `tuvl ship` cannot see. Repeatable. |
 | `--with-laya/--without-laya` |  |  | Add a Laya decision server (laya-serve) to the Helm chart. Default: on when an AgentModel uses provider: laya. |
+| `--output`, `-o` | PATH |  | bundle: where the .tuvlpkg is written (default dist/<name>-<version>.tuvlpkg). |
+| `--sign-key` | TEXT |  | bundle: Ed25519 private key (a file holding base64, or env:NAME). Default: TUVL_BUNDLE_SIGN_KEY. Required. |
+| `--encrypt-to` | TEXT |  | bundle: recipient X25519 public key (a file holding base64, or base64). Default: TUVL_BUNDLE_ENCRYPT_TO. |
+| `--recipient-key-id` | TEXT |  | bundle: the recipient key's name in the envelope (default: its fingerprint). |
+| `--no-encrypt` |  |  | bundle: write the payload unencrypted, on purpose. |
+| `--allow-unlocked-deps` |  |  | bundle: ship although uv.lock is missing or stale. |
+| `--json` |  |  | bundle: print the result as JSON on stdout (logs go to stderr). |
 
 
 ### `tuvl deploy` *(toolchain)*
@@ -295,13 +302,16 @@ Arguments: `[workflow]`
 
 ### `tuvl generate key`
 
-Generate a persistent Ed25519 private key for signing access tokens.
+Generate a key: the access-token signing key, or a bundle signing or encryption keypair.
 
 | Option | Value | Default | What it does |
 |---|---|---|---|
 | `--write`, `-w` |  |  | Write TUVL_SIGNING_KEY into the project .env instead of only printing it. |
 | `--force`, `-f` |  |  | Overwrite an existing TUVL_SIGNING_KEY in .env (use with --write). |
 | `--project-dir`, `-d` | DIRECTORY | `.` | Project directory whose .env to update (with --write). |
+| `--type` | TEXT | `signing` | signing (TUVL_SIGNING_KEY for access tokens), bundle-sign (Ed25519 keypair) or bundle-encrypt (X25519 keypair) for `tuvl ship --format bundle`. |
+| `--out`, `-o` | PATH |  | Bundle keys with --write: path stem for <stem>.key and <stem>.pub (default: ~/.tuvl/keys/<type>). Keep it outside the project. |
+| `--json` |  |  | Bundle keys: machine-readable output. |
 
 
 ### `tuvl generate lock`
@@ -487,6 +497,19 @@ Check the ledger's hash chain, schema and order. Exit 1 if it was altered.
 | `--project-dir`, `-d` | PATH | `.` | tuvl project directory |
 
 
+### `tuvl verify bundle`
+
+Verify a bundle: signature and payload hash first, then (with a key) decrypt and check every file.
+
+Arguments: `<path>`
+
+| Option | Value | Default | What it does |
+|---|---|---|---|
+| `--verify-key` | TEXT |  | Trusted Ed25519 public key: a file holding base64, a base64 literal, or env:NAME. |
+| `--decrypt-key` | TEXT |  | X25519 private key (file or env:NAME) to decrypt and check the payload. Default: TUVL_BUNDLE_DECRYPT_KEY when set. |
+| `--json` |  |  | Machine-readable result |
+
+
 ### `tuvl verify lock`
 
 Is tuvl.lock up to date? Exits 1 if it is missing or stale.
@@ -662,6 +685,11 @@ Start the engine in production mode (uvicorn).
 | `--drain-timeout` | FLOAT RANGE | `20.0` | Seconds the worker waits for running runs at shutdown. A run still going is interrupted; its lease expires and another worker resumes it. |
 | `--forwarded-allow-ips` | TEXT |  | Proxies (IPs or CIDRs, comma-separated) whose X-Forwarded-For is trusted, so --allow-host sees the real client. Behind an ingress set the ingress network; '*' trusts every sender and lets a client spoof its address. Default: 127.0.0.1. |
 | `--limit-max-requests` | INTEGER RANGE |  | Restart each worker after this many requests (bounds slow memory growth). |
+| `--bundle` | FILE |  | Serve a signed .tuvlpkg bundle instead of a project directory. |
+| `--verify-key` | TEXT |  | With --bundle: the trusted Ed25519 public key (file, base64 or env:NAME). Default: TUVL_BUNDLE_VERIFY_KEY. Required. |
+| `--decrypt-key` | TEXT |  | With --bundle: the X25519 private key (file, base64 or env:NAME). Default: TUVL_BUNDLE_DECRYPT_KEY. |
+| `--env-file` | FILE |  | With --bundle: variables added to the environment the bundle runs with. |
+| `--extract-dir` | PATH |  | With --bundle: extract here (empty, or private to you) and keep it; default: a private temporary directory removed at shutdown. |
 
 
 ### `tuvl serve mcp`

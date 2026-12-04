@@ -110,6 +110,7 @@ nav:
       - CLI Options (every flag): internals/cli-reference.md
       - Project and Catalogue: internals/project.md
       - Environment Variables: internals/environment.md
+      - Plugin Bundles: internals/bundles.md
       - Models and Providers: internals/models.md
       - Blob Storage: internals/storage.md
       - Webhooks: internals/webhooks.md

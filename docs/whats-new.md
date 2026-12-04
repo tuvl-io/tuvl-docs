@@ -8,6 +8,49 @@ journaled**, and projects are built **spec-first**. The full list of changes is 
     tuvl is licensed under the **Apache License, Version 2.0**, which includes an express patent grant.
     Using, modifying and selling software built on tuvl is free. [The license](license.md)
 
+## Next release
+
+*Not yet on PyPI.*
+
+**A project can ship as one signed, encrypted file, and a host can run it without the project directory or Insight.**
+Image and archive shipping and directory-mode `tuvl dev` / `tuvl serve app` work as before.
+
+!!! warning "Before you upgrade from 2.1.1"
+    - **Connection settings that were ignored now apply.** If a `DataSource` or Redis `connection` already has a `url`,
+      it is now used instead of `host`, `port` and the other parts. The same goes for `statement_cache_size` and `ssl`
+      under a `DataSource`'s `pooling`.
+    - A log query on the `host`, `port` or `database` fields of `postgres.engine.building` has to use `where`.
+
+    Nothing in your YAML has to change. In a project, run `tuvl update skills` to get the updated skills.
+
+**Plugin bundles**
+
+- **Ship a bundle.** `tuvl ship --format bundle` writes a signed, encrypted `.tuvlpkg` of the runtime contracts, `code`
+  agents and locks, with a static manifest of the agents, environment variables and outbound hosts. Agent code is read,
+  never imported. [Shipping](getting-started/shipping.md#plugin-bundles)
+- **Verify and serve it.** `tuvl verify bundle` checks one; `tuvl serve app --bundle` runs it in production mode after
+  the checks pass. [Plugin bundles](internals/bundles.md)
+- **For hosts.** `BundleRuntime` loads a bundle in two phases and starts it from an explicit environment; a
+  `CodeExecutor` chooses where `code` agents run.
+  [Embedding](internals/bundles.md#embedding-bundleruntime)
+- **Secrets stay put.** While a bundle runs, secret values are redacted from logs, recorded errors and traces; a
+  custom executor gets them only when it asks; a `.env` in a directory never supplies bundle keys.
+
+**Runtime**
+
+- A `DataSource` takes a `connection.url`, a Unix socket directory as `host`, and `statement_cache_size` for PgBouncer
+  in transaction mode; Redis takes `redis://`, `rediss://` and `unix://` URLs.
+  [Datasource connections](internals/runtime.md#datasource-connections)
+
+**Coding agents and tooling**
+
+- The dev MCP server gains `bundle_preview` and `verify_bundle`; neither signs, ships or takes a private key.
+- Skills for shipping, `code` agents and data cover bundles and connection URLs, and the agent plugin asks before
+  `tuvl ship --format bundle`.
+- An edition of the agent plugin for Anthropic's directory, without hooks or scripts.
+- The `tuvl-install` skill points to uv's installation instructions instead of piping a downloaded script into a shell.
+- The agent plugin passes Antigravity's strict validation, and `tuvl-insight`'s third-party notices match its UI.
+
 ## New in 2.1.1
 
 **Coding agents get tuvl's knowledge and stop at the decisions that belong to a person.** Also safer dependency minimums.
