@@ -101,7 +101,8 @@ tuvl serve app --bundle app-0.1.0.tuvlpkg --verify-key sign.pub --decrypt-key ho
 ```
 
 A bundle is served only after its signature and files check out, in production mode, with no dev routes and no
-Insight. Shipping needs `--encrypt-to`, or `--no-encrypt` on purpose. Keys, the wire format and running a bundle
+Insight. It takes nothing from a `.env` in the directory it is started in: pass `--env-file`. Shipping needs
+`--encrypt-to`, or `--no-encrypt` on purpose. Keys, the wire format and running a bundle
 from your own Python host: [Plugin bundles](../internals/bundles.md).
 
 ## Deploy

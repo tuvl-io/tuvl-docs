@@ -21,7 +21,7 @@ Image and archive shipping and directory-mode `tuvl dev` / `tuvl serve app` work
       under a `DataSource`'s `pooling`.
     - A log query on the `host`, `port` or `database` fields of `postgres.engine.building` has to use `where`.
 
-    Nothing in your YAML has to change. In a project, run `tuvl update skills` to get the updated `tuvl-ship` skill.
+    Nothing in your YAML has to change. In a project, run `tuvl update skills` to get the updated skills.
 
 **Plugin bundles**
 
@@ -33,6 +33,8 @@ Image and archive shipping and directory-mode `tuvl dev` / `tuvl serve app` work
 - **For hosts.** `BundleRuntime` loads a bundle in two phases and starts it from an explicit environment; a
   `CodeExecutor` chooses where `code` agents run.
   [Embedding](internals/bundles.md#embedding-bundleruntime)
+- **Secrets stay put.** While a bundle runs, secret values are redacted from logs, recorded errors and traces; a
+  custom executor gets them only when it asks; a `.env` in a directory never supplies bundle keys.
 
 **Runtime**
 
@@ -42,6 +44,9 @@ Image and archive shipping and directory-mode `tuvl dev` / `tuvl serve app` work
 
 **Coding agents and tooling**
 
+- The dev MCP server gains `bundle_preview` and `verify_bundle`; neither signs, ships or takes a private key.
+- Skills for shipping, `code` agents and data cover bundles and connection URLs, and the agent plugin asks before
+  `tuvl ship --format bundle`.
 - An edition of the agent plugin for Anthropic's directory, without hooks or scripts.
 - The `tuvl-install` skill points to uv's installation instructions instead of piping a downloaded script into a shell.
 - The agent plugin passes Antigravity's strict validation, and `tuvl-insight`'s third-party notices match its UI.
