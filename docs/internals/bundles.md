@@ -111,7 +111,7 @@ It names no project files.
     "key_id": "<first 16 hex chars of sha256(raw public key)>",
     "public_key": "<base64, 32 bytes>"
   },
-  "tuvl_version": "2.1.1"
+  "tuvl_version": "2.2.0"
 }
 ```
 
@@ -147,7 +147,8 @@ A reader rejects the bundle at the first failure, in this order:
 3. `payload_name`, `payload_sha256` and `payload_size_bytes` match entry 3.
 4. Decrypt (recompute the AAD from the envelope and the trusted signer key).
 5. Gunzip with a cap of 50 MiB; the inner tar holds at most 2000 regular files with safe relative
-   names (no `..`, `.`, empty segments, leading `/`, backslashes, or case-insensitive duplicates).
+   names (no `..`, `.`, empty segments, leading `/`, backslashes, case-insensitive duplicates,
+   or a name that is both a file and a directory).
 6. `bundle-manifest.json` lists exactly the other files, and each sha256 matches.
 
 `tuvl verify bundle` does all of this in memory. Without a decryption key it stops after step 3 and
@@ -159,7 +160,7 @@ says the payload was not checked.
 {
   "manifest_version": "1",
   "project": {"name": "refund_flow", "version": "0.1.0", "python_requires": ">=3.13",
-              "tuvl_version": "2.1.1", "extras": ["mcp"]},
+              "tuvl_version": "2.2.0", "extras": ["mcp"]},
   "locks": {"tuvl_lock_sha256": "…", "uv_lock_sha256": "…", "pyproject_sha256": "…"},
   "runtime_summary": {
     "has_code_agents": true,

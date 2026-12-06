@@ -8,12 +8,11 @@ journaled**, and projects are built **spec-first**. The full list of changes is 
     tuvl is licensed under the **Apache License, Version 2.0**, which includes an express patent grant.
     Using, modifying and selling software built on tuvl is free. [The license](license.md)
 
-## Next release
-
-*Not yet on PyPI.*
+## New in 2.2.0
 
 **A project can ship as one signed, encrypted file, and a host can run it without the project directory or Insight.**
 Image and archive shipping and directory-mode `tuvl dev` / `tuvl serve app` work as before.
+Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl[standard]==2.2.0"`).
 
 !!! warning "Before you upgrade from 2.1.1"
     - **Connection settings that were ignored now apply.** If a `DataSource` or Redis `connection` already has a `url`,
@@ -50,6 +49,12 @@ Image and archive shipping and directory-mode `tuvl dev` / `tuvl serve app` work
 - An edition of the agent plugin for Anthropic's directory, without hooks or scripts.
 - The `tuvl-install` skill points to uv's installation instructions instead of piping a downloaded script into a shell.
 - The agent plugin passes Antigravity's strict validation, and `tuvl-insight`'s third-party notices match its UI.
+
+**Security**
+
+- The Insight UI build no longer resolves `cross-spawn` and `minimatch` versions with known advisories (development
+  tools only; nothing in the published packages). CI's dependency audit now covers development dependencies.
+- A bundle that names a path as both a file and a directory is refused during verification.
 
 ## New in 2.1.1
 
