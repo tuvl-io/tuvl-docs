@@ -10,7 +10,8 @@ journaled**, and projects are built **spec-first**. The full list of changes is 
 
 ## New in 2.2.0
 
-**A project can ship as one signed, encrypted file, and a host can run it without the project directory or Insight.**
+**One tuvl application can be the sign-in for all the others**, and **a project can ship as one signed, encrypted
+file** that a host runs without the project directory or Insight.
 Image and archive shipping and directory-mode `tuvl dev` / `tuvl serve app` work as before.
 Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl[standard]==2.2.0"`).
 
@@ -21,6 +22,18 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
     - A log query on the `host`, `port` or `database` fields of `postgres.engine.building` has to use `where`.
 
     Nothing in your YAML has to change. In a project, run `tuvl update skills` to get the updated skills.
+
+**Central IAM and single sign-on**
+
+- **tuvl as an OpenID provider.** `TUVL_OIDC_ISSUER` turns an application into the organisation's sign-in: a
+  built-in sign-in page, single sign-on across applications, standard OpenID Connect (code flow with PKCE, RS256),
+  so tools such as Grafana can use it too. Applications are `kind: OIDCClient` files. [Single sign-on](internals/sso.md)
+- **Each application keeps its roles; the central IAM assigns them.** Applications publish their roles; administrators
+  give them per application (`tuvl iam app-roles assign ada@corp.example hr manager`), or through one role that
+  carries several (`finance-team` → HR employee, Sales viewer).
+- **`provider: tuvl`.** An application signs in through the central IAM with a federation file naming its `issuer`;
+  roles are applied at every sign-in and refresh, a sign-out there reaches the application at its next refresh, and
+  password sign-in is off unless the file allows it. [Federation](security/federation.md#a-central-tuvl-iam)
 
 **Plugin bundles**
 

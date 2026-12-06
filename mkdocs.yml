@@ -134,6 +134,7 @@ nav:
       - AI Models: configuration/agents.md
   - Security:
       - Authentication & Authorization: internals/auth.md
+      - Single Sign-On (central IAM): internals/sso.md
       - IAM: security/iam.md
       - Federation: security/federation.md
       - Tokens: security/tokens.md

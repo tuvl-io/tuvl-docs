@@ -188,6 +188,28 @@ spec:
   userinfo_url: https://{your-domain}.okta.com/oauth2/v1/userinfo
 ```
 
+### A central tuvl IAM
+
+From 2.2.0 one tuvl application can be the sign-in for the others: it is an OpenID provider, the other
+applications publish their roles to it, and its administrators decide who holds which role where. An
+application connects to it with `provider: tuvl` and the IAM's address; everything else comes from discovery:
+
+```yaml title="federation/central.yaml"
+kind: FederationProvider
+version: v1
+metadata:
+  name: central
+spec:
+  provider: tuvl
+  issuer: https://iam.corp.example
+  client_id: hr
+  client_secret: ${CENTRAL_CLIENT_SECRET}
+  publish_roles: true
+```
+
+Password sign-in is then off in the application (`local_login: admins` or `all` turns it back on). Setting up
+the central IAM, assigning roles and signing out: [Single sign-on](../internals/sso.md).
+
 ---
 
 ## Required Environment Variable
