@@ -41,6 +41,11 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
   in transaction mode; Redis takes `redis://`, `rediss://` and `unix://` URLs.
   [Datasource connections](internals/runtime.md#datasource-connections)
 
+**Sign-in**
+
+- `GET /auth/me` also returns the signed-in user's `email`, `first_name`, `last_name`, `federated_provider` and
+  `created_at`, so an app can show who is signed in without `iam:admin`.
+
 **Coding agents and tooling**
 
 - The dev MCP server gains `bundle_preview` and `verify_bundle`; neither signs, ships or takes a private key.
