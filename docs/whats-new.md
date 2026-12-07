@@ -68,6 +68,15 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
 - The `tuvl-install` skill points to uv's installation instructions instead of piping a downloaded script into a shell.
 - The agent plugin passes Antigravity's strict validation, and `tuvl-insight`'s third-party notices match its UI.
 
+**Fixed**
+
+- Insight saves, opens and deletes federation providers again; it used to send `name.yaml` where the API takes the
+  provider name, which older versions stored as `federation/name.yaml.yaml`
+  ([#133](https://github.com/tuvl-io/tuvl/issues/133)).
+- A provider defined in two files no longer lets the stale copy decide the `client_id`: the first file is used, the
+  other is reported, and `tuvl validate` names both. Check `federation/` for `*.yaml.yaml` files left by older
+  versions ([#134](https://github.com/tuvl-io/tuvl/issues/134)).
+
 **Security**
 
 - The Insight UI build no longer resolves `cross-spawn` and `minimatch` versions with known advisories (development
