@@ -235,6 +235,12 @@ calls get a stable `Idempotency-Key`; MCP calls are at-least-once, so give write
 - `budget.max_tokens` and `budget.timeout` are required (V011).
 - Guardrails: `input`/`output` lists of `guardrail` or `judge` artifacts. A failing output judge emits
   `guardrail_violation`; an unavailable or uncertain judge fails closed (`error`).
+  A `guardrail` artifact lists deterministic `checks`: `regex_deny` (`patterns`), `max_chars` (`limit`),
+  `json_schema` (`schema`) and `pii_mask`. `json_schema` applies `type`, `enum`, `const`, `required`,
+  `properties`, `additionalProperties`, `items`, `minLength`, `maxLength`, `pattern`, `minimum`, `maximum`,
+  `minItems` and `maxItems`. A guardrail fails closed too: a check with another name, a missing `limit` or
+  `patterns`, or any other JSON-Schema keyword (`oneOf`, `format`, …) is refused when the artifact is
+  loaded or uploaded, and is a `guardrail_violation` if it runs anyway.
 - **Showing the answer while it is written.** `llm: { stream_tokens: true, stream_field: draft }` sends the text of one `str` output
   to the run's event stream as the model produces it (`token_delta` events, see [API](api.md#sse-events)), so a UI is not frozen
   for the length of the call. `stream_field` names the output; it can be left out when the agent has exactly one `str` output. The model
@@ -307,7 +313,9 @@ answer the `write` fields are stored (in the step's own transaction, once even i
 - The run checkpoints, opens an **approval request** and becomes `waiting_human`. A synchronous
   trigger answers `202` with the run descriptor and the request.
 - Answer with `POST /api/approvals/{id}` `{ values }` (or `POST /api/runs/{run_id}/human/{agent_id}`).
-  Values are validated against `outputs`; the run is re-queued and continues on any worker.
+  Values are validated against `outputs`; the run is re-queued and continues on any worker. An id answers
+  that request only: once it is decided, or the run has come back to the agent with a new request, the id
+  answers `409`. The route by run and agent answers the agent's latest request.
 - Who may answer: with `required_group` and/or `required_scope`, a holder of `approvals:decide`
   who satisfies that group/scope (so a custom role granted the scope can also decide) and is not the
   triggering principal; otherwise the triggering principal or `iam:admin`. `iam:admin` bypasses the

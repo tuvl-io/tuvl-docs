@@ -54,17 +54,19 @@ Only these, and only as regular files (a symlink anywhere stops the ship):
 - `pyproject.toml`, `tuvl.lock`, `uv.lock`, `config.yaml`, `.tuvl/system.yaml`, `.tuvl/telemetry.yaml`
 - every YAML file whose documents are all runtime kinds: `Workflow`, `ModelDefinition`, `AgentModel`,
   `DataSource`, `RedisConfig`, `EmbeddingRegistry`, `EmbeddingConfig`, `CollectionRegistry`,
-  `CollectionConfig`, `FederationProvider`, `RoleSeed`, `EnvConfig`, `Artifact`, `Storage`,
+  `CollectionConfig`, `FederationProvider`, `OIDCClient`, `RoleSeed`, `EnvConfig`, `Artifact`, `Storage`,
   `SystemConfig`, `TelemetryConfig`, `ProjectConfig` (a file that mixes these with other kinds stops
   the ship)
 - prose artifacts `artifacts/**/*.md`
 - `agents/**/*.py` and the project modules agent code imports (followed transitively)
 
 Never: `.env*`, keys and certificates (`*.pem`, `*.key`, `*.p12`, `*.pfx`, `*signing_key*`,
-`id_ed25519*` — one among the collected files stops the ship), `specs/`, `tests/`, `fixtures/`,
+`id_ed25519*` — one among the collected files stops the ship), `idea/`, `specs/`, `tests/`, `fixtures/`,
 `deploy/`, hidden directories (`.agents/`, `.claude/`, `.git/`, `.github/`, `.venv/`, …), caches,
-`dist/`, `node_modules/`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `RUN.md`, `run.sh`, `Dockerfile`, and
-`Test` / `TaskPlan` documents.
+`dist/`, `build/`, `env/`, `venv/`, `node_modules/`, `AGENTS.md`, `CLAUDE.md`, `README.md`, `RUN.md`,
+`run.sh`, `Dockerfile`, and `Test` / `TaskPlan` documents. These directory names are skipped at any
+depth; `tuvl ship` lists each skipped directory below the top level that holds runtime files, such as
+`workflows/build/`.
 
 Before packing, every collected file is scanned for hardcoded credentials (`sk-…`, `sk_live_…`, `AKIA…`,
 `AIza…`, `ghp_…`, `xox…-`, private key blocks), and a key such as `password`, `api_key`, `secret` or `token` that

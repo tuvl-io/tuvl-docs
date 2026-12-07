@@ -5,7 +5,7 @@ my-project/
 ├── pyproject.toml / uv.lock      # Python dependencies (uv)
 ├── tuvl.lock                     # pinned model ids, artifact hashes, MCP schemas (tuvl generate lock)
 ├── .env / .env.example           # secrets and connection settings — never in YAML
-├── idea/                         # IDEA-XX-NNNN/: numbered, immutable copies of the briefs (tuvl import idea)
+├── idea/                         # IDEA-XX-NNNN/: numbered, immutable copies of the briefs; never loaded or shipped
 ├── specs/
 │   ├── SPEC-XX-0004-01.md        # intent: flows, policies, acceptance examples; front matter holds the approval
 │   └── SPEC-XX-0004-01.tasks.yaml  # task list (TASK-XX-0004-01-NNN), derived — statuses are derived from the project

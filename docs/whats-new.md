@@ -20,8 +20,21 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
       it is now used instead of `host`, `port` and the other parts. The same goes for `statement_cache_size` and `ssl`
       under a `DataSource`'s `pooling`.
     - A log query on the `host`, `port` or `database` fields of `postgres.engine.building` has to use `where`.
+    - **Multi-tenant:** apply `tuvl generate rls` before the upgrade and run as a role that is neither a superuser nor
+      `BYPASSRLS`; a production server now refuses to start otherwise.
+    - **Run `tuvl generate lock` once** if the project has structured artifacts (guardrails, judges, rules, hooks, MCP
+      servers): their content hash is computed differently.
+    - **A guardrail with a JSON-Schema keyword the engine does not apply** (`oneOf`, `anyOf`, `format`, `$ref`, …) now
+      stops the load; `tuvl lint project` reports it first.
+    - **Clients of `/models` routes send every required `uuid`, `date` and `timestamp` field**; a missing one is `422`.
+    - **A local store's `root`** has to be under `./data/`, in a hidden directory or outside the project. YAML under
+      `data/` or `idea/` is no longer loaded.
+    - **`/api/artifacts` with `artifacts:write`** uploads prose only; structured artifacts take `iam:admin`.
+    - **A `roles:manage` holder** manages only the roles they hold themselves.
+    - **Developer telemetry with a token from the environment** also needs `TUVL_DEV_TELEMETRY_SERVER`; `token_env` and
+      `--token-env` are gone.
 
-    Nothing in your YAML has to change. In a project, run `tuvl update skills` to get the updated skills.
+    In a project, run `tuvl update skills` to get the updated skills.
 
 **Central IAM and single sign-on**
 
@@ -79,6 +92,18 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
 
 **Security**
 
+- **Files from outside are never project documents.** A caller's upload under `data/` or a YAML file in an imported
+  idea could become a public workflow, an administrator role or a command at the next start.
+- **A tool call that waits for approval runs only when approved**; before, an abort followed by a steer or a pause let
+  it through.
+- **A telemetry file in a checkout no longer chooses what is sent, or where.** It could send any environment variable
+  to any server from any `tuvl` command.
+- **Sessions and limits:** a logged-out token stays logged out with Redis; the body limit no longer depends on a
+  header; a role manager cannot join a role that works as a group.
+- **Multi-tenant mode:** uploaded artifacts belong to their tenant, and production does not start without the
+  row-level-security policies.
+- **Secrets and models:** guardrails fail closed, an input named like a `secure` field is masked, and outbound URLs
+  and SAS tokens stay out of logs and errors.
 - The Insight UI build no longer resolves `cross-spawn` and `minimatch` versions with known advisories (development
   tools only; nothing in the published packages). CI's dependency audit now covers development dependencies.
 - A bundle that names a path as both a file and a directory is refused during verification.
