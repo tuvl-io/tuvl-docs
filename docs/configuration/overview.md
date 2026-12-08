@@ -12,7 +12,17 @@ tuvl uses YAML files for all configuration. This keeps your logic declarative an
 | `AgentModel` | `llms/` | LLM and decision models |
 | `Storage` | `storage/` | Named blob stores: S3, Azure Blob, GCS, local disk ([Blob Storage](../internals/storage.md)) |
 | `Artifact` | `artifacts/` | Named, versioned assets — prompts, steering, skills, guardrails, hooks, MCP servers — referenced via `artifact://name[@version]` |
-| `SystemConfig` | `.tuvl/system.yaml` | Project-level, boot-time API surface settings |
+| `EmbeddingConfig`, `CollectionConfig` | any | Embedding models and vector collections (also as `EmbeddingRegistry`, `CollectionRegistry` lists) |
+| `FederationProvider` | `federation/` | Sign-in with an external identity provider ([Federation](../security/federation.md)) |
+| `OIDCClient` | any | An application allowed to sign its users in through this server |
+| `RoleSeed` | any | Roles and scopes seeded once into a fresh production database |
+| `EnvConfig` | any | The project's environment variables: required, secret, default. A production server refuses to start while a required one is missing |
+| `Test`, `TaskPlan` | `tests/`, `specs/` | Development documents; a production server never loads them |
+| `SystemConfig` | `.tuvl/system.yaml` | Project-level, boot-time settings: API surface, deployment mode |
+
+tuvl reads every `*.yaml` file in the project and goes by its `kind`, so the directories are a convention.
+Nothing under `idea/` or `data/`, or under a directory whose name starts with a dot, is read as a project
+document.
 
 ## Environment Variables
 
@@ -30,7 +40,6 @@ connection:
 |---------|----------|
 | `${VAR}` | Required — fails if not set |
 | `${VAR:default}` | Optional — uses default if not set |
-| `${VAR:-default}` | Same as above (alternate syntax) |
 
 ### Example
 
@@ -39,7 +48,7 @@ spec:
   connection:
     host: "${POSTGRES_HOST}"           # Required
     port: ${POSTGRES_PORT:5432}        # Default: 5432
-    database: "${POSTGRES_DB:-tuvl}"   # Default: tuvl
+    database: "${POSTGRES_DB:tuvl}"    # Default: tuvl
 ```
 
 ## File Organization
@@ -56,8 +65,8 @@ project/
 │   └── checkout.yaml
 ├── datasources/
 │   └── postgres.yaml
-└── agents/
-    └── default.yaml
+└── llms/
+    └── default.yaml     # AgentModel: the model presets
 ```
 
 ## Common Patterns
@@ -141,6 +150,7 @@ spec:
     cors_origins:              # default: none
       - https://app.example.com
       - http://localhost:5173
+  deployment_mode: single_tenant   # single_tenant | multi_tenant
 ```
 
 | Key | Environment | What it does |
@@ -159,26 +169,22 @@ API Access section.
 See [Authorization Surfaces](../security/iam.md#authorization-surfaces) for the CRUD
 and workflow-trigger auth model this knob sits alongside.
 
+`deployment_mode` is written by `tuvl init` (`multi_tenant` with `--multi-tenant`). The first start with a
+database records it there for good; later starts use the recorded mode and log a warning when the file
+says otherwise. A value other than `single_tenant` or `multi_tenant`, or a `system.yaml` that cannot be
+read, stops the server at startup.
+
 ## Validation
 
-tuvl lint projects configurations at startup. Invalid files are logged and skipped:
-
-```
-INFO:     📋  Model loaded: 'User'
-WARNING:  ⚠️  models/broken.yaml: missing required field 'spec.tablename' — skipped
-INFO:     📋  Model loaded: 'Order'
-```
+`tuvl lint project` checks every document against its schema before you run it. At startup a file that is not valid YAML is logged and left out in development; a
+production server (`tuvl serve app`) refuses to start and names every such file. A document that parses
+but cannot be registered (a model without `metadata.name`, or two models on one table, for example) stops startup with an error
+that names the file.
 
 ## Hot Reloading (Development)
 
-In development mode, configuration changes are detected:
-
-```bash
-tuvl dev --reload
-```
-
-!!! warning "Production"
-    Disable hot reloading in production for stability.
+`tuvl dev` restarts the engine when a `.yaml` or `.yml` file in the project changes; there is nothing to
+turn on. `tuvl serve app` does not reload.
 
 ## Next Steps
 
