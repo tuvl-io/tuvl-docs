@@ -13,7 +13,7 @@ The dashboard shows four counters at the top:
 | Counter | Meaning |
 |---------|---------|
 | Total users | All users in the database |
-| Active | Users who have logged in at least once |
+| Active | Users whose account is active (not deactivated) |
 | Roles | Total number of defined roles |
 | Scopes | Unique scopes across all roles |
 
@@ -37,17 +37,17 @@ Click **+ New User** to open the creation dialog:
 | Phone | Optional phone number — can also be used as the login username |
 | First/Last Name | Basic user details |
 | Password | Initial password (bcrypt-hashed at rest) |
-| Roles | One or more roles to assign at creation |
-| Active | Whether the account is immediately usable |
+
+A new user is active; assign roles from the user's row afterwards.
 
 ### Editing a user
 
-Click any row to open the user detail panel. You can:
+From a user's row you can:
 
-- Reset the password
-- Add or remove roles
-- Deactivate the account (without deleting it)
-- Delete the user permanently
+- **Edit user**: change the phone number, names or password, or switch **Account active** off to
+  deactivate the account without deleting it
+- **Assign role**, or remove one
+- **Delete user** permanently
 
 ---
 
@@ -64,28 +64,40 @@ Click **+ New Role**:
 | Field | Description |
 |-------|-------------|
 | Name | Unique role identifier (snake_case) |
-| Scopes | Space- or newline-separated list of `resource:action` strings |
+| Description | Optional |
+| Scopes | `resource:action` strings, added one at a time |
+
+**Edit scopes** changes a role's scopes later; **Delete role** removes it.
 
 ### Built-in scopes
 
 | Scope | Gates |
 |-------|-------|
-| `iam:admin` | All `/auth/admin/*` endpoints, including this IAM panel |
+| `iam:admin` | All `/auth/admin/*` endpoints, including this IAM panel; passes every other scope check |
+| `runs:read` | Reading every run of the tenant (the person who started a run may always read it) |
+| `runs:control` | Pausing, resuming, aborting and steering runs |
+| `approvals:decide` | Deciding a pending approval |
+| `roles:manage` | The `/auth/roles/*` membership routes |
+| `artifacts:read`, `artifacts:write` | Listing and uploading artifacts (`/api/artifacts`) |
+| `mcp:connect` | Connecting to the workflows' MCP export (`/mcp`) |
+| `<model>:read`, `:write`, `:delete` | A model's CRUD routes (unless `spec.access` names others) |
+| `<model>:read_secure` | Reading the model's `secure: true` fields |
 
-All other scopes are application-defined. Create any `resource:action` strings that match what your workflows and custom nodes check via `ctx["_scopes"]`.
+Other scopes are yours to define: a workflow asks for one with `metadata.required_scope`, a `human` step
+or an approval with `required_scope`. The full list is in [IAM](../security/iam.md).
 
 ---
 
 ## Access requirements
 
 !!! warning "iam:admin scope required"
-    To view or modify users and roles through the portal, your session token must carry the `iam:admin` scope. In dev mode this is granted automatically to the dev-key session. If you see the "IAM admin access required" banner, check that `TUVL_DEV_MODE=true` is set and that you are logged in with the dev key.
+    To view or modify users and roles through the portal, your session token must carry the `iam:admin` scope. In dev mode this is granted automatically to the dev-key session. If you see the "IAM admin access required" banner, check that you started the server with `tuvl dev` and are logged in with the dev key.
 
 ---
 
 ## Bootstrap
 
-When running tuvl for the first time against an empty database, use the bootstrap endpoint to create the first superadmin before any users exist:
+When running tuvl for the first time against an empty database, use the bootstrap endpoint to create the first superadmin before any users exist. A production server mounts `/auth/bootstrap` and `/auth/admin/*` only when `iam` is in `spec.api.expose`; otherwise use `tuvl iam` or `TUVL_BOOTSTRAP_ADMIN_EMAIL` ([IAM reference](../security/iam.md#bootstrap)):
 
 ```bash
 curl -X POST http://localhost:8885/auth/bootstrap \
@@ -106,8 +118,12 @@ All IAM operations are also available via the REST API under `/auth/admin/`:
 | `GET` | `/auth/admin/users` | List all users |
 | `POST` | `/auth/admin/users` | Create a user |
 | `GET` | `/auth/admin/users/{id}` | Get a user |
-| `PUT` | `/auth/admin/users/{id}` | Update a user |
+| `PATCH` | `/auth/admin/users/{id}` | Update a user |
 | `DELETE` | `/auth/admin/users/{id}` | Delete a user |
+| `POST` | `/auth/admin/users/{id}/invite` | Make a one-time link for the user to set their own password |
+| `POST`, `DELETE` | `/auth/admin/users/{id}/roles/{role_id}` | Assign or remove a role |
 | `GET` | `/auth/admin/roles` | List all roles |
 | `POST` | `/auth/admin/roles` | Create a role |
+| `PATCH` | `/auth/admin/roles/{id}` | Change a role's description, or disable it |
+| `PATCH` | `/auth/admin/roles/{id}/scopes` | Change a role's scopes |
 | `DELETE` | `/auth/admin/roles/{id}` | Delete a role |

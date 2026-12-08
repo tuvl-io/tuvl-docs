@@ -1,6 +1,6 @@
 # Federation
 
-The Federation section configures OAuth2 / OIDC social login providers. Once configured, users can sign in with Google, GitHub, Microsoft, or any OIDC-compliant provider instead of (or in addition to) email and password.
+The Federation section configures sign-in through an external identity provider. Once configured, users can sign in with Google, GitHub, Microsoft, a custom OAuth2 provider or a central tuvl IAM instead of (or in addition to) email and password. Each provider is a `kind: FederationProvider` file in `federation/`; the page reads and writes those files. The full reference is [Federated Login](../security/federation.md).
 
 ![Federation page](../assets/screenshots/insight-federation.png)
 
@@ -8,60 +8,57 @@ The Federation section configures OAuth2 / OIDC social login providers. Once con
 
 ## How federation works
 
-1. The user clicks **Sign in with Google** (or another provider) on the tuvl login page.
+1. The user clicks **Sign in with Google** (or another provider); the app sends the browser to `/auth/oauth/<provider>/start`.
 2. tuvl redirects to the provider's OAuth2 authorisation endpoint.
-3. After the user consents, the provider redirects back to `http://<your-tuvl-host>/auth/callback/<provider>`.
-4. tuvl exchanges the authorisation code for an access token, fetches the user's profile, and creates or links a tuvl user account.
-5. An access token is issued and the user is logged in.
+3. After the user consents, the provider redirects back to `https://<your-tuvl-host>/auth/oauth/<provider>/callback`.
+4. tuvl exchanges the code, reads the user's profile, and finds or creates the tuvl user ([Account Linking](../security/federation.md#account-linking)).
+5. tuvl issues its own access token: in the URL fragment (`#token=…`) of `TUVL_OAUTH_UI_REDIRECT_URL` when that is set, otherwise as JSON.
 
 ---
 
 ## Supported providers
 
-| Provider | Config key |
-|----------|-----------|
+| Provider | `spec.provider` |
+|----------|-----------------|
 | Google | `google` |
 | GitHub | `github` |
 | Microsoft (Entra) | `microsoft` |
-| Any OIDC provider | `oidc` |
+| Any other OAuth2 / OIDC provider | `custom`, with `auth_url`, `token_url` and `userinfo_url` |
+| A central tuvl IAM | `tuvl`, with `issuer` ([A central tuvl IAM](../security/federation.md#a-central-tuvl-iam)) |
 
 ---
 
 ## Provider YAML format
 
-```yaml
-kind: OAuthProvider
+```yaml title="federation/google.yaml"
+kind: FederationProvider
 version: v1
 enabled: true
 metadata:
-  name: google
+  name: google          # the <provider> in /auth/oauth/<provider>/…
 spec:
   provider: google
-  client_id: "${GOOGLE_CLIENT_ID}"
-  client_secret: "${GOOGLE_CLIENT_SECRET}"
-  scopes:
-    - openid
-    - email
-    - profile
+  client_id: ${GOOGLE_CLIENT_ID}
+  client_secret: ${GOOGLE_CLIENT_SECRET}
+  scope: "openid email profile"   # optional; a space-separated string
 ```
 
-For generic OIDC:
+For any other provider:
 
-```yaml
-kind: OAuthProvider
+```yaml title="federation/my_sso.yaml"
+kind: FederationProvider
 version: v1
 enabled: true
 metadata:
   name: my_sso
 spec:
-  provider: oidc
-  client_id: "${SSO_CLIENT_ID}"
-  client_secret: "${SSO_CLIENT_SECRET}"
-  discovery_url: "https://sso.example.com/.well-known/openid-configuration"
-  scopes:
-    - openid
-    - email
-    - profile
+  provider: custom
+  client_id: ${SSO_CLIENT_ID}
+  client_secret: ${SSO_CLIENT_SECRET}
+  auth_url: https://sso.example.com/oauth2/authorize
+  token_url: https://sso.example.com/oauth2/token
+  userinfo_url: https://sso.example.com/oauth2/userinfo
+  scope: "openid email profile"
 ```
 
 ---
@@ -72,12 +69,18 @@ Click **+ New Provider** to open the creation form:
 
 | Field | Description |
 |-------|-------------|
-| Provider | Select from the dropdown (google, github, microsoft, oidc) |
-| Client ID | OAuth2 application client ID from the provider console |
-| Client Secret | Use `${ENV_VAR}` syntax to reference environment variables |
-| Discovery URL | Required for generic OIDC providers |
-| Scopes | Space-separated list of OAuth2 scopes to request |
+| Name | The provider's name, used in its URLs; fixed once saved |
+| Description | Optional label |
+| Provider type | Google, GitHub, Microsoft / Azure AD, Custom OAuth2 or tuvl |
 | Enabled | Toggle without deleting the config |
+| Client ID, Client secret | Use `${ENV_VAR}` syntax to reference environment variables |
+| Access Control | Email domains allowed to sign in (`allowed_domains`); empty allows any |
+| Scope | Space-separated OAuth2 scopes; the provider's default when empty |
+| Tenant ID | Microsoft only; `common` by default |
+| Auth, Token, Userinfo URL overrides | Required for a custom provider; optional for the others |
+
+The form has no field for `issuer`, `default_role`, `allowed_users`, `pkce` or the `tuvl` provider's
+role settings: set those in the YAML file.
 
 ---
 
@@ -86,32 +89,32 @@ Click **+ New Provider** to open the creation form:
 Register the following redirect URI in your OAuth2 provider console:
 
 ```
-http://<your-tuvl-host>/auth/callback/<provider-name>
+https://<your-tuvl-host>/auth/oauth/<provider-name>/callback
 ```
 
 For example, if tuvl runs at `https://myapp.example.com` with provider name `google`:
 
 ```
-https://myapp.example.com/auth/callback/google
+https://myapp.example.com/auth/oauth/google/callback
 ```
 
-!!! warning "Redis required for federation in multi-worker deployments"
-    OAuth2 uses a CSRF state token that must survive until the provider's callback. In a multi-worker deployment, the callback may hit a different worker than the one that started the flow. Configure [Redis](settings.md) to share state across workers.
+tuvl builds it from `TUVL_OAUTH_BASE_URL` (default `http://localhost:8885`); set that to your public address.
+
+The sign-in state that must survive until the callback is kept in Postgres, or in Redis when one is configured, so the callback may land on any worker.
 
 ---
 
-## Role mapping
+## Roles for new users
 
-By default, federated users are created with no roles. Assign roles after the first login via the [IAM panel](iam.md), or configure automatic role mapping based on email domain in your `OAuthProvider` spec:
+By default, federated users are created with no roles. Assign roles after the first login via the [IAM panel](iam.md), or name a role every new user of this provider gets:
 
 ```yaml
 spec:
   provider: google
-  client_id: "${GOOGLE_CLIENT_ID}"
-  client_secret: "${GOOGLE_CLIENT_SECRET}"
-  role_mapping:
-    - domain: "mycompany.com"
-      roles: ["employee"]
-    - domain: "partner.com"
-      roles: ["external_reviewer"]
+  client_id: ${GOOGLE_CLIENT_ID}
+  client_secret: ${GOOGLE_CLIENT_SECRET}
+  allowed_domains: ["mycompany.com"]
+  default_role: employee      # must already exist
 ```
+
+With `provider: tuvl` the central IAM decides who holds the roles it manages (`sync_roles`).

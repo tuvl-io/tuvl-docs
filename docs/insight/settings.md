@@ -13,7 +13,9 @@ The left panel groups settings into these categories (Project opens first):
 | Category | Item | Purpose |
 |----------|------|---------|
 | General | Project | The project's identity and its listing in the public catalogue |
-| Infrastructure | Redis | Shared state for multi-worker deployments |
+| General | Environment | The variables the project reads, and their values in `.env` |
+| General | Developer telemetry | Sharing your development actions with a team collector |
+| Infrastructure | Redis | An optional Redis for the shared sign-in and token state |
 | Observability | Telemetry | OpenTelemetry trace and metric export |
 | Security | API Access | Control which HTTP API surfaces are mounted |
 
@@ -26,26 +28,51 @@ The **Project** page edits `.tuvl/project.yaml`: the identity `tuvl init` gave t
 | Field | Notes |
 |-------|-------|
 | Project id | Read-only. `prj_<uuidv7>-<check>`, created once; a hand-edited id fails its check and Insight refuses to register it |
-| Name, Author, Developer email | Email stays private unless you choose to publish it |
-| Type | `PoC`, `Dev` or `Production` |
+| Name, Author, Developer email | The author and email are kept private |
+| Organization, Organization URL | Shown in the catalogue; the URL is optional |
+| Type | `PoC`, `Development` or `Production` |
 | Version | The application's own semver, not the engine's |
 | Description | Markdown, up to 2000 characters, with an **Edit / Preview** toggle |
 | License, Repository | Optional; the repository must be an `http(s)` URL |
 
 The **Catalogue** card below the form shows whether the project is listed on [nest.tuvl.io](https://nest.tuvl.io):
 not listed, up to date, changed since the last registration, or id changed. **Register** (or **Update
-listing** once listed) opens a dialog with the exact payload that will be sent and a *Show my developer
-email publicly* checkbox. **Send** registers directly when this machine already has a Nest login;
-otherwise it shows a GitHub device code, waits for you to approve it and then registers. The Nest token
-stays on the dev server, never in the browser.
+listing** once listed) opens a dialog with the exact payload that will be sent. No account is needed.
+The catalogue shows the name, version, organization, type, licence and description; the author and email
+are kept by the Nest for contact and never shown. When the project has a git remote, the dialog offers a
+one-time check: it pushes a tag to the remote with your own git credentials and removes it again. A
+public repository is then listed as **Verified**, a private one as **Push confirmed**; without the check
+the project is **Listed**, and the repository link is shown only once verified.
 
 The same actions are available from the CLI: see [Project and Catalogue](../internals/project.md).
 
 ---
 
+## Environment
+
+Lists the variables the project reads: the engine's own, those declared in an `EnvConfig`, and every
+`${VAR}` in your YAML, with a count of the missing ones and a filter (**All**, **This project**,
+**Engine**). A value you enter is saved to the project's `.env`; a secret's value is written but never
+shown again. **Declare** adds an undeclared variable to the `EnvConfig`. Restart the dev server for a new
+value to take effect. In production the same variables come from the cluster Secret.
+
+---
+
+## Developer telemetry
+
+**Share developer actions** (off by default) sends your development events to a team collector, queued
+locally and sent in the background. Set the collector, choose whether events carry your initials only
+or also your git name and email, and register with the collector or check your token. The collector
+address is saved to `.tuvl/dev-telemetry.yaml`; commit it so the team shares it. See
+[FlightLog on tuvl](../tools/flightlog/on-tuvl.md).
+
+---
+
 ## Redis
 
-Redis is required when running tuvl with more than one uvicorn worker. Without Redis, OAuth2 CSRF state tokens and token revocation lists (and session ends) are stored only in each worker's memory — causing random failures when a request lands on a different worker than the one that started the session.
+Redis is optional. OAuth sign-in state, token revocation and session ends live in the primary Postgres
+database, shared by every worker; with a reachable Redis datasource they live in Redis instead
+([Redis Configuration](../configuration/redis.md)).
 
 ### Redis YAML format
 
@@ -120,6 +147,24 @@ for the full knob reference.
 A toggle for `spec.api.expose_model_crud`. When off, only workflow APIs are
 mounted — `/models/*` CRUD endpoints return 404. This applies in production too;
 the `TUVL_EXPOSE_MODEL_CRUD` env var overrides whatever is saved here.
+
+### Dev server mounts every system API
+
+A toggle for `spec.api.dev_expose_all` (on by default). On, the dev server mounts every system API Insight
+uses. Off, it mounts only what a production server would, so you can see that surface; parts of
+Insight that need the others stop working.
+
+### Mounted in production
+
+`spec.api.expose`: the system route groups a production server mounts, besides `runs`, which always is.
+The default is `auth`; tick `iam`, `roles`, `admin`, `artifacts` or `system` only if a deployment needs
+them. `TUVL_API_EXPOSE`
+overrides this file.
+
+### API documentation
+
+`spec.api.docs`: what `/docs`, `/redoc` and `/openapi.json` show — the default (`workflows` in dev, `off`
+in production), `off`, `workflows` (your own routes only) or `all` (with the system routes).
 
 !!! warning "Restart required to apply changes"
     The API surface is mounted once at startup. Save your config here, then

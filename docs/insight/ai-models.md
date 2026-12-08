@@ -84,7 +84,7 @@ spec:
 
     ```yaml
     spec:
-      model: anthropic/claude-3-5-sonnet-20241022
+      model: anthropic/claude-haiku-4-5
       api_key: "${ANTHROPIC_API_KEY}"
     ```
 

@@ -6,15 +6,19 @@ The Models section lets you view and edit your `ModelDefinition` YAML files. tuv
 
 ---
 
-## File list
+## Model list
 
-The sidebar lists every file under your project's `models/` directory. Click any file to open it.
+The sidebar lists every model by name, with its versions (`schema_version`). Each version can be
+switched on or off, or forked to a new version.
 
 ---
 
-## YAML editor
+## Editor
 
-The editor shows the raw `ModelDefinition` YAML. Edit it inline and click **Save** to persist the change. The engine reloads the model registry on the next hot-reload cycle.
+Open a model to see its fields and relations; **Edit** opens a form with the table name, datasource,
+a row per field (type, primary key, required, unique, index, default, user input, secure, description)
+and the relations. The YAML panel beside it shows the document and takes edits too. **Save** writes the
+file under `models/`; `tuvl dev` reloads it.
 
 ---
 
@@ -27,62 +31,72 @@ enabled: true
 metadata:
   name: Candidate          # PascalCase — used as the Python class name
 spec:
-  table: candidates        # PostgreSQL table name (snake_case)
+  tablename: candidates    # PostgreSQL table name; default: the name in lower case
   fields:
+    - name: id
+      type: uuid
+      primary_key: true    # a uuid primary key without a default is generated
     - name: full_name
-      type: str
+      type: string
       required: true
     - name: email
-      type: str
+      type: string
       required: true
       unique: true
     - name: experience_years
-      type: int
+      type: integer
       default: 0
     - name: skills
-      type: list[str]
-      default: []
+      type: jsonb
     - name: status
-      type: str
-      default: "pending"
+      type: enum
+      enum_values: [pending, hired, rejected]
+      default: pending
+    - name: created_at
+      type: timestamptz
+  api:
+    crud: [list, read, create, update]   # the REST routes this model exposes; none by default
 ```
 
 ### Field types
 
-| Type | PostgreSQL column | Python annotation |
-|------|-------------------|-------------------|
-| `str` | `TEXT` | `str` |
-| `int` | `INTEGER` | `int` |
-| `float` | `DOUBLE PRECISION` | `float` |
-| `bool` | `BOOLEAN` | `bool` |
-| `list[str]` | `JSONB` | `list[str]` |
-| `dict` | `JSONB` | `dict[str, Any]` |
-| `datetime` | `TIMESTAMPTZ` | `datetime` |
-| `uuid` | `UUID` | `uuid.UUID` |
+| Type | Python annotation |
+|------|-------------------|
+| `string`, `text`, `varchar` | `str` |
+| `integer`, `bigint`, `smallint` | `int` |
+| `numeric`, `float` | `float` |
+| `boolean` | `bool` |
+| `uuid` | `uuid.UUID` |
+| `date` | `datetime.date` |
+| `timestamp`, `timestamptz` | `datetime.datetime` (`timestamptz` stores the time zone) |
+| `jsonb` | any JSON value |
+| `bytea` | `bytes` |
+| `enum` | `str`, stored as a Postgres enum of `enum_values` |
 
-Every model automatically gets:
-
-- `id` — UUID primary key
-- `created_at` — timestamp with time zone
-- `updated_at` — timestamp with time zone (auto-updated on save)
+A model has exactly the fields you declare: declare its primary key. A field named `created_at` or
+`updated_at` of type `timestamp`/`timestamptz` with no default is set to the current time; any other
+date or timestamp field is set only with `default: now` (or `today`).
 
 ---
 
 ## Auto-generated APIs
 
-When a model is loaded, tuvl mounts CRUD routes at `/api/<table-name>/`:
+A model's CRUD routes are mounted at `/models/<name in lower case>/`, and only the operations listed in
+`spec.api.crud`:
 
-| Method | Path | Action |
-|--------|------|--------|
-| `GET` | `/api/candidates/` | List all rows (supports `?limit` and `?offset`) |
-| `POST` | `/api/candidates/` | Create a new row |
-| `GET` | `/api/candidates/{id}` | Read a single row by UUID |
-| `PUT` | `/api/candidates/{id}` | Full update |
-| `PATCH` | `/api/candidates/{id}` | Partial update |
-| `DELETE` | `/api/candidates/{id}` | Delete |
+| Method | Path | Operation |
+|--------|------|-----------|
+| `GET` | `/models/candidate/` | `list` (supports `?limit`, `?offset`, `filter[field]=…`) |
+| `POST` | `/models/candidate/` | `create` |
+| `GET` | `/models/candidate/{id}` | `read` |
+| `PATCH` | `/models/candidate/{id}` | `update` (partial) |
+| `DELETE` | `/models/candidate/{id}` | `delete` |
+
+The routes need the scopes `candidate:read`, `candidate:write` and `candidate:delete`, unless
+`spec.access` names others. `expose_model_crud: false` in `.tuvl/system.yaml` removes every CRUD route.
 
 !!! note "Swagger UI"
-    All generated endpoints appear in the **API Docs** section of the Insight portal and in the standard `/docs` Swagger UI.
+    The generated endpoints appear in the **API Docs** section of the Insight portal and in the standard `/docs` Swagger UI.
 
 ---
 
@@ -97,16 +111,16 @@ List the model in the workflow's `spec.models`, then read and write it with a `t
   engine: tool
   inputs:  { name: str, email: str }
   outputs: { candidate: Candidate }
-  tool: { use: db, model: Candidate, op: create, values: { name: "{{ name }}", email: "{{ email }}" } }
+  tool: { use: db, model: Candidate, op: create, values: { full_name: "{{ name }}", email: "{{ email }}" } }
   routes: { default: END, conflict: END.duplicate, error: END.failed }
 ```
 
 Operations: `create`, `read`, `update`, `delete`, `list`, `upsert`. Models are also types:
-`Candidate`, `Candidate.create`, `list[Candidate]`. CRUD REST routes exist only for models that opt
-in with `spec.api.crud`.
+`Candidate`, `Candidate.create`, `list[Candidate]`.
 
 ---
 
-## Versions tab
+## Versions
 
-Like workflows, every model definition is versioned. The **Versions** tab shows the diff history so you can track schema changes over time.
+Every model definition is versioned by `metadata.schema_version`. Several versions of a model can live
+in `models/`; the sidebar switches each on or off and forks one into a new version.
