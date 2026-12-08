@@ -156,7 +156,7 @@ spec:
 | Key | Environment | What it does |
 |---|---|---|
 | `expose_model_crud` | `TUVL_EXPOSE_MODEL_CRUD` | `false` unmounts every auto-generated `/models/*` CRUD router: the routes are absent entirely, not merely scope-denied, leaving only hand-authored `Workflow` triggers exposed. |
-| `expose` | `TUVL_API_EXPOSE` | Which of `auth`, `admin`, `artifacts`, `system` a production server mounts (`runs` always is). |
+| `expose` | `TUVL_API_EXPOSE` | Which of `auth`, `iam`, `roles`, `admin`, `artifacts`, `system` a production server mounts (default `auth`; `runs` always is). |
 | `docs` | `TUVL_API_DOCS` | What `/docs`, `/redoc` and `/openapi.json` show: `off`, `workflows` or `all`. |
 | `dev_expose_all` | `TUVL_DEV_EXPOSE_ALL` | `false` makes the dev server mount what production would. |
 | `cors_origins` | `TUVL_CORS_ORIGINS` | Browser origins (`scheme://host[:port]`, no trailing slash) allowed to call the API from another origin. None by default, in dev too. |
