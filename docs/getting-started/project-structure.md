@@ -22,12 +22,15 @@ my-project/
 │   ├── triage_ticket/*.yaml      # kind: Test (generated from the spec, or hand-written)
 │   └── fixtures/                 # pinned run journals for replay
 ├── fixtures/judge/               # labelled judge calibration subjects
-├── .agents/                      # AGENTS.md + skills for coding agents (tuvl update skills)
+├── data/                         # local blob stores (data/storage); never read as project documents
+├── AGENTS.md, CLAUDE.md, GEMINI.md  # rules for coding agents (CLAUDE.md and GEMINI.md point at AGENTS.md)
+├── .agents/skills/               # skills for coding agents, mirrored to .claude/skills/ (tuvl update skills)
 └── .tuvl/                        # system.yaml, project.yaml (identity), layout, breakpoints, judge cache, dev session;
                                   # git-ignored on your machine: agent.yaml, audit/, trace/, live/, worktrees/
 ```
 
 Folder names are conventions: tuvl discovers documents recursively and dispatches them by `kind:`.
+It never reads documents under `idea/`, `data/` or a directory whose name starts with a dot.
 
 ## Generated vs written
 
@@ -42,6 +45,6 @@ Folder names are conventions: tuvl discovers documents recursively and dispatche
 
 `Workflow`, `Test`, `TaskPlan` (all `version: tuvl/v2`), `ModelDefinition`, `AgentModel`,
 `DataSource`, `RedisConfig`, `EmbeddingRegistry`/`EmbeddingConfig`, `CollectionRegistry`/
-`CollectionConfig`, `FederationProvider`, `Artifact`, `ProjectConfig`, `TelemetryConfig`,
-`SystemConfig`. Every document is `kind:` + `metadata:` + `spec:`. See the
+`CollectionConfig`, `FederationProvider`, `OIDCClient`, `RoleSeed`, `EnvConfig`, `Storage`, `Artifact`,
+`ProjectConfig`, `TelemetryConfig`, `SystemConfig`. Every document is `kind:` + `metadata:` + `spec:`. See the
 [Agentic Manual](../internals/tuvl-agentic-manual.md).

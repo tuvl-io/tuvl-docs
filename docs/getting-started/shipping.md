@@ -5,6 +5,7 @@
 same gate as CI: nothing ships that does not validate.
 
 ```bash
+uv lock                            # once: a new project has no uv.lock yet; commit it
 tuvl generate key --write          # a persistent signing key (TUVL_SIGNING_KEY)
 tuvl ship -t registry.example.com/triage:0.1.0 --push
 ```
@@ -18,8 +19,9 @@ Docker. `--format both` does both; `--no-image` skips the image build. `--out` s
 
 Before either, `ship` runs the deterministic spec gate: every spec under approval is approved and unchanged,
 `lint spec` and `verify spec` are clean, tasks are done (`--allow-incomplete` to override), generated files
-are current, the agents' Python has no review errors, `uv.lock` is current and the tree is clean
-(`--allow-dirty`).
+are current, the agents' Python has no review errors and the tree is clean (`--allow-dirty`). A missing
+or stale `uv.lock` stops an archive or a bundle (run `uv lock`; `--allow-unlocked-deps` for a bundle)
+and is a warning for an image.
 
 ## What it does
 
@@ -75,13 +77,23 @@ install, about 65 MB of Python packages instead of the 320 MB of 2.0.0b4.
 
 | Option | Meaning |
 |---|---|
+| `-d`, `--project-dir` | The project directory. Defaults to the current one |
+| `--format` | `image` (default), `archive`, `both` or `bundle` |
 | `-t`, `--tag` | Image reference. Defaults to `<project>:<version>` |
-| `--no-build` | Write the Dockerfile and chart, skip `docker build` |
+| `--no-build`, `--no-image` | Write the Dockerfile and chart, skip `docker build` |
+| `--archive-format` | `tar.gz` (default) or `zip` |
+| `--out` | Where the archive is written. Default `dist` |
+| `--allow-incomplete` | Ship although some spec tasks are not done |
+| `--allow-dirty` | Ship although the working tree has uncommitted changes |
 | `--push` | Push the image after a successful build |
 | `--force` | Overwrite existing generated files |
 | `--strict` | Treat validation warnings as errors |
 | `--extra NAME` | Also install a tuvl extra (`mcp`, `redis`, `vector`, `otel-grpc`). Repeatable |
 | `--with-laya` / `--without-laya` | Include the Laya decision server in the chart. Default: on when an AgentModel uses `provider: laya` |
+
+The bundle options (`--sign-key`, `--encrypt-to`, `--no-encrypt`, `--recipient-key-id`, `-o`,
+`--allow-unlocked-deps`, `--json`) are in [Plugin bundles](#plugin-bundles) and
+[Plugin bundles internals](../internals/bundles.md).
 
 ## Plugin bundles
 
@@ -138,9 +150,11 @@ when you use a hosted model instead.
 
 ## Redis
 
-The chart does not include Redis. Run more than one worker (`split=true`, or several replicas) and
-you need one: point a `type: redis` datasource at it with `REDIS_HOST`, `REDIS_PORT` and
-`REDIS_PASSWORD`. See [Redis configuration](../configuration/redis.md).
+The chart does not include Redis, and several workers (`split=true`, or several replicas) do not need it:
+sign-in state and token revocation live in Postgres, shared by every pod. To keep them in Redis instead,
+point a `type: redis` datasource at your Redis with `REDIS_HOST`, `REDIS_PORT` and `REDIS_PASSWORD`, and
+set `TUVL_REQUIRE_REDIS=true` so that no pod falls back to Postgres. See
+[Redis configuration](../configuration/redis.md).
 
 ## Storage in the chart
 

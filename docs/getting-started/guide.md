@@ -55,14 +55,15 @@ works. Leave out `--sample`: that flag adds a ready-made triage example, and her
 
 ```text
 refunds/
-├── AGENTS.md, CLAUDE.md       rules for coding agents (CLAUDE.md just points at AGENTS.md)
-├── .agents/skills/            14 skills for coding agents (mirrored to .claude/skills/)
+├── AGENTS.md, CLAUDE.md, GEMINI.md   rules for coding agents (CLAUDE.md, GEMINI.md point at AGENTS.md)
+├── .agents/skills/            24 skills for coding agents (mirrored to .claude/skills/)
 ├── pyproject.toml             your Python dependencies (uv)
 ├── .env, .env.example         secrets and connection settings (.env is git-ignored)
 ├── .tuvl/                     project identity (project.yaml) and system settings
 ├── datasources/postgres.yaml  the database connection, read from .env
 ├── llms/default.yaml          the model preset
 ├── models/  workflows/  agents/  artifacts/  federation/     empty, you fill them
+├── idea/  specs/  ui/specs/   briefs, specs and task lists, UI specs: the plan, not the runtime
 └── README.md
 ```
 
@@ -82,7 +83,8 @@ refunds/
     ```
 
     It offers `validate`, `spec_check`, `spec_verify`, `spec_status`, `spec_diff`, `get_contract`,
-    `list_agents`, `explain_error`, `codegen` and `test`, all read-only. Add `--allow-write` to also
+    `list_agents`, `explain_error`, `get_run`, `get_run_events`, `codegen`, `test`, `bundle_preview` and
+    `verify_bundle`, all read-only. Add `--allow-write` to also
     allow `codegen_write`, `run_workflow` and `pin_fixture`. Without MCP the agent runs the same
     commands in a shell with `--json`.
 
@@ -325,7 +327,7 @@ named end, and there are no implicit edges.
     faked. Only a `code` agent needs Python, and then only the function body.
 
     **Review the diff.** Compare `workflows/refund_request.yaml` with the spec line by line. `tuvl
-    spec verify` does the same comparison for you (stage 7), but a person should still read it once.
+    verify spec` does the same comparison for you (stage 7), but a person should still read it once.
 
 === "By hand"
 
@@ -632,8 +634,8 @@ tuvl lint spec && tuvl lint project --strict && tuvl generate code --check && tu
 
 | Command | It proves |
 |---|---|
-| `tuvl lint spec` | The spec is complete and consistent (S001 to S016) and the task list matches it (P001 to P005) |
-| `tuvl lint project --strict` | The workflows are well-formed: routes, types, data flow, policy (V001 to V036). `--strict` makes warnings fail |
+| `tuvl lint spec` | The spec is complete and consistent (S001 to S021) and the task list matches it (P001 to P005) |
+| `tuvl lint project --strict` | The workflows are well-formed: routes, types, data flow, policy (V001 to V047). `--strict` makes warnings fail |
 | `tuvl generate code --check` | Generated files are up to date; exits 1 if anything would change |
 | `tuvl verify lock` | `tuvl.lock` matches the project |
 | `tuvl run tests --strict` | The tests pass; `--strict` also fails a result that only passed through unimplemented steps |
@@ -904,6 +906,7 @@ jobs:
 Then:
 
 ```bash
+uv lock                                         # once: commit uv.lock with the project
 tuvl generate key --write                       # a persistent signing key for production tokens
 tuvl ship -t registry.example.com/refunds:0.1.0    # add --push to push, --no-build to skip docker
 ```
@@ -911,7 +914,7 @@ tuvl ship -t registry.example.com/refunds:0.1.0    # add --push to push, --no-bu
 ```text
 Step 1/3 — validate
 ✓ Validation passed
-✓ tuvl.lock is current (tuvl 2.0.0)
+✓ tuvl.lock is current (tuvl 2.2.0)
 ✓ tuvl extras: none — the base install is enough
   not installed: mcp, redis, vector, otel-grpc
 Step 2/3 — deploy artifacts
@@ -985,7 +988,8 @@ every field and the error messages: [Project and Catalogue](../internals/project
 | `STUBBED` in `tuvl run tests --strict` | The test only passed through a `pending` agent | Implement the agent |
 | `403 the principal who triggered this run cannot approve it` | You approved your own run | Approve as another user in the step's group |
 | `Ship aborted — the kept Dockerfile does not install tuvl[...]` | The project now needs an extra the old Dockerfile lacks | `tuvl ship --force` |
-| `needs the 'codegen' extra: pip install 'tuvl[codegen]'` | A development command on a bare install | Install `tuvl[standard]` |
+| `` `tuvl dev` is part of the developer toolchain, which is not installed `` | A development command on a bare install | `uv tool install 'tuvl[standard]'` |
+| `uv.lock is missing: run uv lock` | A new project has no `uv.lock` | `uv lock`, commit it |
 
 ## Cheat sheet
 
@@ -1008,6 +1012,7 @@ every field and the error messages: [Project and Catalogue](../internals/project
 | Look at runs | `tuvl list runs`, `tuvl follow run <id>` |
 | Serve it to a coding agent | `tuvl serve mcp` |
 | Package it | `tuvl ship -t <image>` (`--format archive` for a zip/tar you run with `uv`) |
+| Ship a signed plugin bundle | `tuvl ship --format bundle --sign-key <key> --encrypt-to <host.pub>` |
 | Look at, edit or publish the project's identity | `tuvl show project`, `tuvl set project`, `tuvl register project` |
 
 ## Where next

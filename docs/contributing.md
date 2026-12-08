@@ -18,7 +18,7 @@ Thank you for your interest in contributing to tuvl! By taking part you agree to
 - Python 3.13 or 3.14 (see [Installation → Troubleshooting](getting-started/installation.md#troubleshooting))
 - [uv](https://docs.astral.sh/uv/)
 - PostgreSQL 16+ with pgvector, and Redis
-- Node.js 20+ and pnpm (Insight)
+- Node.js 26 and pnpm 12, the versions CI uses (only for Insight UI development)
 
 ### Install and run
 
@@ -31,16 +31,17 @@ uv run tuvl init demo --sample -y
 uv run tuvl dev -d demo --auto-login       # Insight at http://localhost:8885/insight
 ```
 
-The repository's `AGENTS.md` maps the code: `src/tuvl/contract/` (document model, type and expression
-languages), `validate/`, `runtime/` (durable runner, engines, journal), `api/` (REST, SSE, MCP, dev
-API), `spec/`, `codegen/`, `lock/`, `testing/`, `cli/`, `core/` (config, models, auth, artifacts),
-and `ui/` (Insight).
+The repository's `AGENTS.md` maps the code. The engine (`src/tuvl/`): `contract/` (document model, type
+and expression languages), `runtime/` (durable runner, engines, journal), `api/` (REST, SSE, MCP export,
+dev routes), `cli/`, `core/` (config, models, datasources, auth, artifacts). The developer tooling, the
+`tuvl-insight` package (`insight/src/tuvl_insight/`): `validate/`, `spec/`, `codegen/`, `lock/`,
+`testing/`, `devmcp/` and the toolchain commands. `ui/` is the Insight UI.
 
 ## Checks
 
 ```bash
-make check                 # ruff format + lint on src/
-make typecheck-gate        # mypy on the gated packages (must stay clean)
+make check                 # ruff lint + format check on src/, insight/ and tests/
+make typecheck             # mypy on src/ and insight/src/ (must stay clean)
 TUVL_TEST_PG_URL=postgresql+asyncpg://tuvl:tuvl@localhost:5432/tuvl_test uv run pytest
 cd ui && pnpm exec tsc -b && pnpm test     # Insight unit tests
 scripts/insight-smoke.sh   # Insight browser tests (Playwright), needs a built UI and Postgres
@@ -66,9 +67,8 @@ Tests that need Postgres skip without `TUVL_TEST_PG_URL`. CI runs all of the abo
 5. **Run tests** to ensure everything passes
 6. **Submit a PR** with a clear description, linking the issue it closes
 
-A maintainer reviews the pull request on the repository. tuvl is developed in a private repository and each release
-is published as a tagged snapshot, so a merged change is applied there and appears in the next tagged release; it
-keeps your authorship.
+A maintainer reviews and merges the pull request on [tuvl-io/tuvl](https://github.com/tuvl-io/tuvl), where tuvl is
+developed; the change appears in the next tagged release and keeps your authorship.
 
 ### Sign your commits
 
@@ -93,7 +93,8 @@ The repository's pull request template lists the checks (tests, docs, sign-off) 
 
 ## Documentation
 
-The site ([tuvl.dev](https://tuvl.dev)) is MkDocs Material in the `docs` repository. The engine's
+The site ([tuvl.dev](https://tuvl.dev)) is MkDocs with the shadcn theme, in the
+[tuvl-io/tuvl-docs](https://github.com/tuvl-io/tuvl-docs) repository. The engine's
 `docs/*.md` are the source of the Guide pages; `make sync-internals` copies them into the site.
 
 ```bash

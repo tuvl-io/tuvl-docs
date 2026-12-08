@@ -51,7 +51,8 @@ lists the install command for each coding agent, how tuvl recognises it, and wha
 ```
 
 Read tools: `validate`, `spec_status`, `spec_diff`, `get_contract`, `list_agents`, `explain_error`,
-`get_run`, `get_run_events`, plus `spec_check`, `spec_verify` and dry runs of `codegen` and `test`. Add
+`get_run`, `get_run_events`, `bundle_preview`, `verify_bundle`, plus `spec_check`, `spec_verify` and dry runs
+of `codegen` and `test`. Add
 `--allow-write` for `codegen_write`, `run_workflow` and `pin_fixture`. Run tools talk to
 a running server through `TUVL_URL` / `TUVL_TOKEN`. `tuvl serve mcp` refuses to run in production.
 
