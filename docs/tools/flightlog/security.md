@@ -16,7 +16,7 @@ what to do when you run it.
 - **No admin over the network.** There is no admin endpoint, no web UI and no interactive API page. Teams, approval, revocation,
   export, prune and backup are commands run on the server, so reaching the service from outside gives no way to administer it.
   Everything an administrator does is in the admin log.
-- **Small, bounded input.** Four developer endpoints, JSON only, at most 1 MB and 200 events a batch, field lengths capped,
+- **Small, bounded input.** Five developer endpoints, JSON only, at most 1 MB and 200 events a batch, field lengths capped,
   per-developer and per-address rate limits, join-code guessing throttled.
 - **Hardened responses.** `nosniff`, `no-store`, `no-referrer`, a deny-all content security policy, HSTS when https is on, no
   `Server` or `Date` header.

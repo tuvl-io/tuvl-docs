@@ -4,7 +4,8 @@
 
 The same collector, written as a tuvl project: 5 models, 20 workflows and 24 small code agents. It speaks the same contract as the
 [Python build](index.md), so a developer's `tuvl set dev-telemetry` and `tuvl register developer` work against either. It needs
-PostgreSQL, tuvl 2.0 and, for revocation that survives a restart, Redis.
+PostgreSQL and tuvl 2.0 or later. On tuvl 2.0 a revocation survives a restart only with Redis; from tuvl 2.1
+revocation is kept in PostgreSQL and Redis is optional.
 
 **What it has:** register, `/me`, token rotation, ingest (once per event, a per-developer rate limit), the team feed, teams, approval and
 revocation, export, retention, an admin log, a forwarding status, and two forwarders: https with a bearer token, and JSON lines to S3,
@@ -13,7 +14,8 @@ Azure, GCS or a directory. 21 end-to-end tests cover it, and `tuvl ship` passes 
 ## Run the image
 
 The tuvl build is on Docker Hub as `tuvl/flightlog` (`0.1.0` and `latest`; amd64 and arm64): the production image `tuvl ship` writes,
-non-root, with only the runtime files. It needs PostgreSQL (tried with 16), and Redis if revoked tokens must stay revoked across restarts.
+non-root, with only the runtime files. It needs PostgreSQL (tried with 16). The image runs tuvl 2.0, so it also needs Redis if revoked tokens must stay
+revoked across restarts.
 
 ```yaml
 # compose.yaml
@@ -86,7 +88,7 @@ tuvl keeps configuration in the project and secrets in `.env`, where only the en
 - **Forwarding is bearer-authenticated, not HMAC-signed.** A code agent cannot read secrets, so signing needs an engine feature that does not
   exist yet.
 - **No per-address rate limit.** Limit `/v1/register` by address in your proxy.
-- **PostgreSQL only**, and revocation needs Redis. Backups are `pg_dump`.
+- **PostgreSQL only**; on tuvl 2.0 (the published image), revocation that survives a restart needs Redis. Backups are `pg_dump`.
 
 ## What building it on tuvl showed
 
@@ -95,6 +97,6 @@ tuvl keeps configuration in the project and secrets in `.env`, where only the en
 - **What did not.** `ctx.db` has equality filters and no ordering, so the few queries that need a range or an order use the engine session, in
   one small module. Settings come in as `code.with`, not from the environment, because the code review gate refuses a code agent that reads
   it. And the engine found its own bug on the way: a request could answer `202` for a run that finished a few milliseconds later (fixed in
-  tuvl-private #145).
+  the engine).
 - **Which to run.** The Python build is the smaller surface and hashes tokens; the tuvl build is the one to run beside the rest of your tuvl
   estate, and to read and change as YAML.

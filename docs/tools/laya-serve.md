@@ -15,10 +15,12 @@ served over the `POST /v1/systemone` protocol (the same wire format as TypeSafe'
 ## Run it
 
 ```bash
-make build                     # laya-serve:0.4.7 with english + multilingual checkpoints
-make build-en                  # laya-serve:0.4.7-en, english only (about 0.7 GB smaller)
+make build                     # laya-serve:<version> with english + multilingual checkpoints
+make build-en                  # laya-serve:<version>-en, english only (about 0.7 GB smaller)
 make run && make smoke         # starts on 127.0.0.1:8000 and asks one question
 ```
+
+`<version>` is the Laya release pinned in `requirements.in` (`laya[serve]==0.4.31` on `main`).
 
 Or with Compose: `docker compose up -d`.
 
