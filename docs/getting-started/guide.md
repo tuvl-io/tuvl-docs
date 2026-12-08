@@ -997,7 +997,7 @@ every field and the error messages: [Project and Catalogue](../internals/project
 |---|---|
 | Start a project | `tuvl init <name> -y --preset <provider>` |
 | Start a spec | `tuvl create spec <name>` (or `tuvl import idea <brief>` then `tuvl generate spec`) |
-| Approve a spec / derive its tasks | `tuvl approve spec <spec>` / `tuvl generate tasks <spec>` |
+| Approve a spec / derive its tasks | `tuvl approve spec <spec>`, by a person at a terminal (in Insight, with the one-time code the `tuvl dev` terminal shows) / `tuvl generate tasks <spec>` |
 | Build the tasks with your coding agent | `tuvl generate code --spec <spec> --all` |
 | Review the agents' Python | `tuvl review code` (`--agent` for a second opinion) |
 | See what was done to the project | `tuvl show audit` (or Insight → Audit) |
