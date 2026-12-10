@@ -11,9 +11,11 @@ The **Embeddings** and **Collections** sections configure tuvl's vector search s
 
 ## Concepts
 
-**Embedding model** — An `EmbeddingModel` config defines which model converts text into a vector (e.g. `nomic-embed-text` via Ollama, or OpenAI's `text-embedding-3-small`).
+**Embedding model** — An `EmbeddingConfig` document defines which model converts text into a vector (e.g. `nomic-embed-text` via Ollama, or OpenAI's `text-embedding-3-small`).
 
-**Collection** — A `VectorCollection` config defines a named pgvector table: which embedding model to use, the vector dimension, and the distance metric. Think of a collection as a searchable knowledge base.
+**Collection** — A `CollectionConfig` document names a searchable knowledge base and the embedding model it uses. Every collection lives in one pgvector table, `tuvl_system_vector_store`, on the primary datasource (or the one `spec.vector_datasource` in `config.yaml` names), with a row per document chunk tagged by collection.
+
+To keep several in one file, use `EmbeddingRegistry` (`spec.embeddings: [...]`) and `CollectionRegistry` (`spec.collections: [...]`), each entry with a `name`.
 
 ---
 
@@ -31,16 +33,15 @@ Both features require:
 
 ## Embeddings
 
-### EmbeddingModel YAML
+### EmbeddingConfig YAML
 
-```yaml
-kind: EmbeddingModel
+```yaml title="models/nomic-embed.yaml"
+kind: EmbeddingConfig
 version: v1
-enabled: true
 metadata:
-  name: default_embeddings
-  description: Ollama nomic-embed-text
+  name: nomic-embed
 spec:
+  provider: ollama
   model: ollama/nomic-embed-text
   api_base: http://localhost:11434
   dimensions: 768
@@ -49,9 +50,14 @@ spec:
 | Field | Description |
 |-------|-------------|
 | `model` | `provider/model` of an OpenAI-compatible embeddings endpoint (OpenAI, Gemini, Ollama, Cohere, Voyage, a gateway) |
+| `provider` | Optional label shown in Insight |
 | `api_base` | Optional — a gateway or proxy; Ollama defaults to `OLLAMA_BASE_URL` |
 | `api_key` | Optional `${ENV_VAR}` reference; blank uses the provider's key variable |
-| `dimensions` | Vector size — must match the model's output dimension |
+| `dimensions` | Vector size (default 1536); asked of providers that can shorten their output |
+
+The vector table has one size for every collection: `TUVL_DEFAULT_EMBEDDING_DIMENSIONS` (default 1536),
+set before the table is first created. Use embedding models whose vectors have that size: for the example
+above, `TUVL_DEFAULT_EMBEDDING_DIMENSIONS=768`.
 
 ### Common embedding models
 
@@ -68,29 +74,23 @@ spec:
 
 ## Collections
 
-### VectorCollection YAML
+### CollectionConfig YAML
 
-```yaml
-kind: VectorCollection
+```yaml title="models/hr-knowledge-base.yaml"
+kind: CollectionConfig
 version: v1
-enabled: true
 metadata:
   name: hr_knowledge_base
-  description: HR policy documents and FAQs
 spec:
-  embedding_model: default_embeddings   # references EmbeddingModel metadata.name
-  dimensions: 768
-  distance_metric: cosine               # cosine | l2 | inner_product
-  table: hr_documents                   # PostgreSQL table name
+  description: HR policy documents and FAQs
+  embedding: nomic-embed      # an embedding's name; default: TUVL_DEFAULT_EMBEDDING
 ```
 
-### Distance metrics
+### How search ranks
 
-| Metric | Use when |
-|--------|----------|
-| `cosine` | Most text similarity tasks (default) |
-| `l2` | Euclidean distance — good for dense numerical embeddings |
-| `inner_product` | Normalised embeddings where dot product == cosine |
+`tuvl.data_search` is hybrid: it fuses the pgvector L2 distance on the embeddings with Postgres
+full-text rank (Reciprocal Rank Fusion) and returns the best `top_k` passages with their `score`.
+There is no metric to choose.
 
 ---
 

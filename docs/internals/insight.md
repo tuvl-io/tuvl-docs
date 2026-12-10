@@ -16,7 +16,7 @@ starts a [terminal UI](cli.md#servers) that runs the same commands.
 
 | Page | What you do there |
 |---|---|
-| **Specs** | A tile per spec with its status. Open a spec to read it, see its **Findings** (the rules `tuvl lint spec` applies) and **Traceability** (step, agent, tests), approve, send back or reopen it, derive its tasks, and open a task in a panel you can drag and pop out. **Graph** draws the tasks in execution order; a blocked task says why |
+| **Specs** | A tile per spec with its status. Open a spec to read it, see its **Findings** (the rules `tuvl lint spec` applies) and **Traceability** (step, agent, tests), approve it (Insight asks for the one-time code the terminal running `tuvl dev` shows; see [Coding agents](coding-agents.md)), send it back or reopen it, derive its tasks, and open a task in a panel you can drag and pop out. **Graph** draws the tasks in execution order; a blocked task says why. Task status is derived without the offline tests, so a task stops at implemented; **Status with tests** runs them (on a large project this takes minutes) |
 | **Ideas** | The numbered, immutable ideas of the project and the specs generated from each. **Upload idea** takes files, a folder, links (a web page, Jira issue, Confluence page or GitHub issue) or pasted text and makes what `tuvl import idea` makes. **Generate a spec with my agent** runs `tuvl generate spec --idea` with the coding agent you selected, after asking for consent the first time |
 | **Workflows** | A canvas over the workflow YAML (the YAML toggle shows the file itself). **+ Add step** (or `A`) adds an agent from a palette of presets, including **Retrieve and answer**, which adds a collection search routed into an answering model. Select an agent to edit it in the side panel; run a workflow with breakpoints and step mode, and check a change of engine before applying it |
 | **Runs** | Every run with its journal, cost and approvals, live over SSE |
@@ -25,11 +25,17 @@ starts a [terminal UI](cli.md#servers) that runs the same commands.
 | **AI Models** | The model presets (`llms/`) agents refer to as `model: default`, with provider and key variable |
 | **Embeddings**, **Collections** | The vector search setup that `tuvl.data_search`, `tuvl.data_ingest` and a loop's `collection:` tool use. A banner appears when pgvector is not available |
 | **Memory** | What agents remember across runs, per collection: the owners, each memory with the agent and run that wrote it, a filter by owner, and **Forget** for one memory or (after a second click) everything of one owner. Reads and deletes through the dev API; `tuvl prune memory` does the same from the command line |
-| **Datasources**, **Storage** | PostgreSQL, Redis and blob stores; a store can be checked (write, read back, delete a probe object) and its objects browsed from the page |
-| **IAM**, **Federation** | Users, roles, scopes and groups; Google, GitHub, Microsoft or custom sign-in providers |
+| **Datasources**, **Storage** | PostgreSQL, Redis and blob stores; a store is created and edited with a form (its YAML beside it, **Advanced** to edit the YAML as text), checked (write, read back, delete a probe object) and its objects browsed from the page |
+| **IAM**, **Federation** | Users, roles, scopes and groups; sign-in providers with a form per type: Google, GitHub and Microsoft (tenant, and overrides shown against their built-in values), custom (its three endpoints and scope) and a central tuvl IAM (issuer, client, sync and publish roles, local sign-in); allowed domains, GitHub users and default role; the YAML beside it, editable under Advanced. A save the server would refuse is stopped with the reason, and a field the type does not use is named and left out |
 | **API Docs** | The OpenAPI generated from your workflows' contracts |
 | **Audit** | The local audit ledger and, when developer telemetry is on, the **Team** view of what everyone did |
-| **Settings** | API access (which routes the production server exposes), developer telemetry, the project's identity and its listing in Nest |
+| **Settings** | The project's identity and its listing in Nest, Environment (the project's variables), developer telemetry, Redis, Telemetry (OpenTelemetry export) and API access (which routes the production server exposes) |
+
+Project-wide checks behind these pages (validation, task status, spec verification, codegen and the offline tests)
+run in a Python process of their own, so the dev server keeps answering while one runs and the workflows it serves
+are never reloaded or changed by a check. Identical checks share one run, a result is reused until a project file
+changes, and a check is stopped when nobody waits for it any more.
+
 
 ## The agent panel
 

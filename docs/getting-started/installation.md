@@ -6,16 +6,16 @@ This guide walks you through installing tuvl and its dependencies.
 
 Before installing tuvl, ensure you have:
 
-- **Python 3.13 or 3.14** — tuvl 2.0 supports `>=3.13,<3.15`. uv picks a compatible interpreter automatically.
+- **Python 3.13 or 3.14** — tuvl supports `>=3.13,<3.15`. uv picks a compatible interpreter automatically.
 - **uv** — Fast Python package manager (recommended)
 - **PostgreSQL** — For data persistence (optional for development)
 - **Docker** — Optional. The easiest way to run PostgreSQL, Redis and Laya locally, and required by `tuvl ship` to build the production image
-- **Redis** — Optional for `tuvl dev`; needed when you run more than one worker ([why](../configuration/redis.md))
+- **Redis** — Optional; it can hold the shared sign-in and token state that otherwise lives in Postgres ([why](../configuration/redis.md))
 - **Laya (`tuvl/laya-serve`)** — Optional. A self-hosted decision model for `decide` agents; runs as its own container
 - **Ollama** — For local LLM inference (optional)
 
 !!! note "What you actually need"
-    To try tuvl you need Python and uv, and a PostgreSQL database. Everything else above is opt-in: Redis only matters for multi-worker deployments, and Laya only if a `decide` agent uses it as its decision model.
+    To try tuvl you need Python and uv, and a PostgreSQL database. Everything else above is opt-in: Redis is optional at any scale, and Laya only if a `decide` agent uses it as its decision model.
 
 !!! note "Python 3.14"
     tuvl runs on Python 3.13 and 3.14 on Linux, macOS and Windows.
@@ -53,10 +53,10 @@ uv tool install "tuvl[standard]"
 ```
 
 !!! tip
-    `tuvl[standard]` includes the dev server (`tuvl dev`), the built-in **tuvl insight** UI, hot-reload support, the development tools (`tuvl generate code`, `tuvl run tests`, `tuvl serve mcp`) and every production extra below. The base install is the engine and the production CLI. From 2.1 the development tools live in the separate `tuvl-insight` package that `[standard]` installs: on a base install they answer with how to get them ([Core and Insight](../internals/core-and-insight.md)). `tuvl ship` builds production images from the base install and adds only the extras your project uses.
+    `tuvl[standard]` includes the dev server (`tuvl dev`), the built-in **tuvl insight** UI, hot-reload support, the development tools (`tuvl generate code`, `tuvl run tests`, `tuvl serve mcp`) and every production extra below. The base install is the engine and the production CLI. From 2.1 the development tools live in the separate `tuvl-insight` package that `[standard]` installs: on a base install they answer with how to get them ([Core and Insight](../internals/core-and-insight.md)). `tuvl ship` is a development tool too, so it needs `tuvl[standard]` on your machine; the production image it builds holds the base install and only the extras your project uses.
 
-!!! note "Upgrading from 2.0"
-    `uv tool upgrade tuvl` (or `pip install -U "tuvl[standard]"`) installs 2.1. Nothing in your YAML has to change; read [what's new](../whats-new.md#new-in-210) first if you run a production server.
+!!! note "Upgrading"
+    `uv tool upgrade tuvl` (or `pip install -U "tuvl[standard]"`) installs the latest release, 2.2.0. Read [what's new](../whats-new.md#new-in-220) first if you run a production server.
 
 Verify the installation:
 
@@ -150,9 +150,8 @@ Azure, GCS, local disk) are built in and need no extra.
 
 ### Redis (optional)
 
-Redis shares OAuth state and the token-revocation list between workers. A single `tuvl dev`
-process works without it (an in-process fallback is used); add it before running more than one
-worker. Install `tuvl[redis]` to use it. See [Redis configuration](../configuration/redis.md) for the datasource file.
+Redis can hold OAuth sign-in state, token revocation and session end, which otherwise live in the
+primary Postgres database, shared by every worker. Install `tuvl[redis]` to use it. See [Redis configuration](../configuration/redis.md) for the datasource file.
 
 === "macOS (Homebrew)"
 
@@ -224,7 +223,7 @@ The image is about 2.7 GB (CPU PyTorch plus the weights), amd64 and arm64. Check
     ollama serve
     
     # In another terminal, pull a model
-    ollama pull llama3
+    ollama pull llama3.1
     ```
 
 === "Linux"
@@ -234,7 +233,7 @@ The image is about 2.7 GB (CPU PyTorch plus the weights), amd64 and arm64. Check
     ollama serve
     
     # In another terminal
-    ollama pull llama3
+    ollama pull llama3.1
     ```
 
 === "Docker"
@@ -246,7 +245,7 @@ The image is about 2.7 GB (CPU PyTorch plus the weights), amd64 and arm64. Check
       -v ollama:/root/.ollama \
       ollama/ollama
     
-    docker exec ollama ollama pull llama3
+    docker exec ollama ollama pull llama3.1
     ```
 
 ## Verifying Installation
@@ -284,19 +283,9 @@ netsh interface ipv4 show excludedportrange protocol=tcp
 
 If `8885` sits inside an excluded range (or is otherwise taken), run tuvl on a free port:
 
-=== "One-off flag"
-
-    ```powershell
-    tuvl dev --port 8899
-    ```
-
-=== "Environment variable"
-
-    ```powershell
-    # Persist a different port for all tuvl commands in this shell
-    $env:TUVL_DEV_PORT = "8899"
-    tuvl dev
-    ```
+```powershell
+tuvl dev --port 8899
+```
 
 !!! tip
     The port also appears in the login URL tuvl prints (`http://127.0.0.1:<port>/insight/`). If you rely on the OAuth callback flow, align `TUVL_OAUTH_BASE_URL` with the port you chose (defaults to `http://localhost:8885`).

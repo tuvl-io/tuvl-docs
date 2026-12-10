@@ -2,10 +2,9 @@
 
 **Typed workflows of agents — deterministic where they can be, bounded where they can't — on a durable, journaled runtime, built spec-first.**
 
-!!! note "tuvl 2.0"
-    tuvl 2.0 is a redesign: workflows are graphs of typed
-    **agents**, every run is durable and journaled, and projects are built from specs. See
-    [what's new](whats-new.md). Versions follow [SemVer](https://semver.org).
+!!! note "tuvl 2.x"
+    Since 2.0, workflows are graphs of typed **agents**, every run is durable and journaled, and
+    projects are built from specs. The current release is 2.2.0: see [what's new](whats-new.md). Versions follow [SemVer](https://semver.org).
 
 !!! tip "Try it live — no install"
     Run any [example](https://github.com/tuvl-io/examples) in a throwaway browser sandbox at
@@ -146,7 +145,7 @@ spec:
 ## AI agent instructions
 
 - <a href="assets/AGENTS.txt" download="AGENTS.md">⬇️ Download <code>AGENTS.md</code></a> — the rules for coding agents working in a tuvl project
-- <a href="assets/skills.zip" download="skills.zip">⬇️ Download <code>skills.zip</code></a> — the tuvl 2.1.1 skill set (unzip to `.agents/skills/`; `tuvl update skills` does this for you)
+- <a href="assets/skills.zip" download="skills.zip">⬇️ Download <code>skills.zip</code></a> — the tuvl 2.2.0 skill set (unzip to `.agents/skills/`; `tuvl update skills` does this for you)
 
 ## License
 

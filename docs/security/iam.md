@@ -28,8 +28,20 @@ A `Role` is a named bundle of scopes. Examples:
 
 ### Scopes
 
-Scopes are arbitrary `resource:action` strings that your workflows and endpoints check.
-The only built-in scope is `iam:admin`, which gates all `/auth/admin/*` endpoints.
+Scopes are `resource:action` strings that your workflows and endpoints check. tuvl itself checks these:
+
+| Scope | Gates |
+|-------|-------|
+| `iam:admin` | All `/auth/admin/*` endpoints; passes every other scope check |
+| `runs:read` | Reading every run of the tenant (whoever started a run may always read it) |
+| `runs:control` | Pausing, resuming, aborting and steering runs |
+| `approvals:decide` | Deciding a pending approval |
+| `artifacts:read`, `artifacts:write` | Listing artifacts, and uploading prose ones — a prompt, steering, a skill (`/api/artifacts`); a structured artifact takes `iam:admin` |
+| `roles:manage` | The `/auth/roles/*` routes, for a screen of your own that manages membership of the roles the caller holds |
+| `mcp:connect` | Connecting to the workflows' MCP export (`/mcp`) |
+| `<model>:read`, `:write`, `:delete`, `:read_secure` | A model's CRUD routes and its `secure` fields ([Model CRUD](#model-crud)) |
+
+Every other scope is yours to define.
 
 ---
 
@@ -157,6 +169,10 @@ curl -X POST http://localhost:8885/auth/bootstrap \
     Bootstrap fails with `409 Conflict` if any user already exists. It is a one-time
     setup operation intended only for empty databases.
 
+`/auth/bootstrap` and `/auth/admin/*` belong to the `iam` route group: the dev server mounts it, a
+production server only when `iam` is in `spec.api.expose`. In production, name the first administrator
+with `TUVL_BOOTSTRAP_ADMIN_EMAIL` and `TUVL_BOOTSTRAP_ADMIN_PASSWORD` and manage users with `tuvl iam`.
+
 ---
 
 ## Authentication
@@ -261,13 +277,15 @@ const client = new TuvlClient({ baseUrl: "http://localhost:8885", token: access_
 ### OAuth2 login (browser)
 
 ```ts
+import { TuvlAuth, TuvlClient, readOAuthToken } from "@tuvl/client";
+
 // 1. Redirect the browser to the provider
 const auth = new TuvlAuth({ baseUrl: "http://localhost:8885" });
 window.location.href = auth.getOAuthLoginUrl("google");
 
-// 2. After login the server redirects to TUVL_OAUTH_UI_REDIRECT_URL?token=<jwt>
-//    On that landing page, extract the token:
-const token = new URLSearchParams(window.location.search).get("token")!;
+// 2. After login the server redirects to TUVL_OAUTH_UI_REDIRECT_URL#token=<jwt>
+//    On that landing page, read the token and clear it from the address bar:
+const token = readOAuthToken({ clear: true })!;
 const client = new TuvlClient({ baseUrl: "http://localhost:8885", token });
 ```
 

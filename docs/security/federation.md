@@ -15,7 +15,7 @@ sequenceDiagram
     participant Provider (Google / GitHub / Microsoft)
 
     Browser->>tuvl: GET /auth/oauth/{provider}/start
-    tuvl->>tuvl: Generate CSRF state token (Redis or memory)
+    tuvl->>tuvl: Generate CSRF state token (Postgres, or Redis)
     tuvl-->>Browser: 302 Redirect → Provider auth URL
 
     Browser->>Provider (Google / GitHub / Microsoft): User logs in + consents
@@ -27,7 +27,7 @@ sequenceDiagram
     Provider (Google / GitHub / Microsoft)-->>tuvl: access_token + id_token
     tuvl->>Provider (Google / GitHub / Microsoft): GET user profile (email, sub, name)
     tuvl->>tuvl: Upsert IAMUser (including first_name/last_name) + auto-assign default_role (if configured)
-    tuvl-->>Browser: 302 Redirect → TUVL_OAUTH_UI_REDIRECT_URL?token=<jwt>
+    tuvl-->>Browser: 302 Redirect → TUVL_OAUTH_UI_REDIRECT_URL#token=<jwt>
 ```
 
 The one-time `state` is kept in Redis when a Redis datasource is deployed, otherwise in the primary database
@@ -93,7 +93,7 @@ Built-in OAuth2 URLs (no override needed):
 |---------|-------|
 | auth_url | `https://accounts.google.com/o/oauth2/v2/auth` |
 | token_url | `https://oauth2.googleapis.com/token` |
-| userinfo_url | `https://www.googleapis.com/oauth2/v3/userinfo` |
+| userinfo_url | `https://openidconnect.googleapis.com/v1/userinfo` |
 
 **Google Cloud Console setup:**
 
@@ -188,6 +188,28 @@ spec:
   userinfo_url: https://{your-domain}.okta.com/oauth2/v1/userinfo
 ```
 
+### A central tuvl IAM
+
+From 2.2.0 one tuvl application can be the sign-in for the others: it is an OpenID provider, the other
+applications publish their roles to it, and its administrators decide who holds which role where. An
+application connects to it with `provider: tuvl` and the IAM's address; everything else comes from discovery:
+
+```yaml title="federation/central.yaml"
+kind: FederationProvider
+version: v1
+metadata:
+  name: central
+spec:
+  provider: tuvl
+  issuer: https://iam.corp.example
+  client_id: hr
+  client_secret: ${CENTRAL_CLIENT_SECRET}
+  publish_roles: true
+```
+
+Password sign-in is then off in the application (`local_login: admins` or `all` turns it back on). Setting up
+the central IAM, assigning roles and signing out: [Single sign-on](../internals/sso.md).
+
 ---
 
 ## Required Environment Variable
@@ -203,8 +225,9 @@ In local development set it to `http://localhost:8885`.
 TUVL_OAUTH_UI_REDIRECT_URL=https://app.example.com/auth/callback
 ```
 
-After a successful OAuth login the browser is redirected to this URL with `?token=<jwt>`
-appended. Your frontend reads the token from the query string and passes it to `TuvlClient`.
+After a successful OAuth login the browser is redirected to this URL with `#token=<jwt>` in the
+fragment, which never reaches a server or its logs. Your frontend reads it with `readOAuthToken({ clear: true })`
+from `@tuvl/client` and passes it to `TuvlClient`.
 When unset the callback returns JSON instead (useful for server-side and CLI flows).
 
 ---
@@ -214,7 +237,9 @@ When unset the callback returns JSON instead (useful for server-side and CLI flo
 Federation provider files can be managed without filesystem access via the admin API.
 
 !!! note
-    All federation admin endpoints require the `iam:admin` scope.
+    All federation admin endpoints require the `iam:admin` scope. A production server mounts them only
+    when `iam` is in `spec.api.expose` ([SystemConfig](../configuration/overview.md#systemconfig-tuvlsystemyaml));
+    the dev server always does.
 
 ### List Configured Providers
 
@@ -259,11 +284,14 @@ Removes the YAML file and un-registers the provider immediately (no restart need
 
 ## Account Linking
 
-When a federated login succeeds, tuvl looks up a `iam_users` record by email:
+When a federated login succeeds, tuvl looks for the user in this order:
 
-1. **Found** — the existing account is reused. `federated_provider` and `federated_sub` are
-   updated on the record if not already set.
-2. **Not found** — a new user record is created with `is_active=true`. The account has no
+1. **The same provider identity** (provider and subject) — that account is used.
+2. **An account with the same email** — reused only when the provider verified the email
+   (`email_verified`, or a verified GitHub address). `federated_provider` and `federated_sub` are
+   set on the record if not already set. With an unverified email the login is refused with
+   `403`: sign in with the existing credentials instead.
+3. **Neither** — a new user record is created with `is_active=true`. The account has no
    password (federated-only).
 
 The returned access token carries whatever roles the user has been assigned in the database.
@@ -329,8 +357,4 @@ a `user_code`, a `verification_uri`, an `interval` and `expires_in`; GitHub's de
 server. The user opens the URI and enters the code while the client polls
 `POST /auth/oauth/github/device/poll {"handle": …}`: `428` while pending, `200` with a token once
 approved (same account linking as the browser flow), `400` when denied or expired. A handle is
-single-use. Tick **Enable Device Flow** on the GitHub OAuth app. `tuvl register project` and Insight's
-Register dialog use this flow.
-
-When `TUVL_OAUTH_UI_REDIRECT_URL` is set, the browser callback now returns the token in the URL
-**fragment** (`#token=…`), not the query string, so it never reaches a server log.
+single-use. Tick **Enable Device Flow** on the GitHub OAuth app.
