@@ -33,6 +33,14 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
     - **A `roles:manage` holder** manages only the roles they hold themselves.
     - **Developer telemetry with a token from the environment** also needs `TUVL_DEV_TELEMETRY_SERVER`; `token_env` and
       `--token-env` are gone.
+    - **An `http` tool's URL:** a value fills only the part of the URL it is written in. `url: "{{ url }}"` is refused,
+      a value in the path is one segment, a value in the query is one value, and a host that comes from a value gets no
+      `${VAR}` in the URL or headers unless the URL names its domain.
+    - **An abort:** a pause or steer sent while an abort is pending answers `409`, and a route on `aborted` no longer
+      catches an operator's abort (only the supervisor's).
+    - **Run exports and pinned fixtures** show a `secure` input as `*****`.
+    - **The Claude Code guard of the tuvl agent** no longer lets `tuvl lint`, `verify`, `check system`, `list` or `show`
+      through without asking: your permission settings decide them.
 
     In a project, run `tuvl update skills` to get the updated skills.
 
@@ -107,6 +115,24 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
 - The Insight UI build no longer resolves `cross-spawn` and `minimatch` versions with known advisories (development
   tools only; nothing in the published packages). CI's dependency audit now covers development dependencies.
 - A bundle that names a path as both a file and a directory is refused during verification.
+- **A loop runs a tool call a person approved once.** A retry, a restart or a crash ran it again without a new
+  approval; a loop's `workflow:` tool also started a second child run.
+- **An abort always aborts:** a later steer or pause no longer replaces it, it ends a loop and a run that is about to
+  wait, and it reaches the run's child runs.
+- **Secure fields:** run exports redact the run's input, output and error, and a `decide` model and agent memory see
+  `secure` fields masked unless `policy.allow_secure_to_llm`.
+- **A value in an `http` tool's URL** can no longer change the host or the endpoint, or receive the author's headers.
+- **Insight's Federation, Datasources, Redis and Models pages keep what their forms do not show.** A save dropped
+  `allowed_users` (anyone with an account at the provider could sign in), a password, or a model's access rules.
+- **Development surfaces:** the `/dev` gate holds with a root path, and the Claude Code guard starts on the Python a
+  Mac ships with.
+
+**Insight on large projects**
+
+- **Insight stays responsive while it checks the project.** Validation, task status, verification, codegen and test
+  runs run in a process of their own: the dev server keeps answering, and a check no longer reloads what the running
+  app serves. The Specs page derives task status without the offline tests (**Status with tests** runs them), and the
+  Workflows page and the spec editor show "Loading" until a file arrives.
 
 ## New in 2.1.1
 
