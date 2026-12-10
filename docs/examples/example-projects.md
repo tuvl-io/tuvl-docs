@@ -1,9 +1,9 @@
 # Example projects
 
 The [tuvl-io/examples](https://github.com/tuvl-io/examples) repository holds complete
-tuvl 2.0 projects.
+tuvl 2.x projects.
 
-Each example is a complete 2.0 project: a spec in `specs/` with acceptance examples, generated offline
+Each example is a complete project: a spec in `specs/` with acceptance examples, generated offline
 tests, a `tuvl.lock`, and the CI gate wired up. Each runs with `tuvl dev` and can be tried in a
 browser sandbox at [try.tuvl.online](https://try.tuvl.online).
 

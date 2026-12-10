@@ -1,6 +1,6 @@
 # API Docs
 
-The **API Docs** section embeds a live Swagger UI for your project's REST endpoints. Every auto-generated CRUD route, workflow execution endpoint, and auth route is visible and callable directly from the browser.
+The **API Docs** section embeds a live Swagger UI for your project's REST endpoints, callable directly from the browser.
 
 ![API Docs page](../assets/screenshots/insight-api-docs.png)
 
@@ -8,7 +8,11 @@ The **API Docs** section embeds a live Swagger UI for your project's REST endpoi
 
 ## What you'll find here
 
-The Swagger UI at `/insight/api-docs` proxies the OpenAPI schema from `/docs` and renders it in the portal's theme. It includes:
+The Swagger UI at `/insight/api-docs` proxies the OpenAPI schema from `/docs` and renders it in the portal's theme.
+What it shows follows `docs` in `.tuvl/system.yaml` (or `TUVL_API_DOCS`): the dev server defaults to
+`workflows`, the project's own workflow and model routes; `all` adds the system routes below; `off`
+shows nothing, and is the production default ([SystemConfig](../configuration/overview.md#systemconfig-tuvlsystemyaml)).
+With `all` it includes:
 
 | Category | Routes |
 |----------|--------|
@@ -77,8 +81,8 @@ event: decision
 data: {"seq":3,"type":"decision","agent_id":"gate","engine":"decide","payload":{"decision":"assess","source":"rule#1"}}
 ```
 
-Reconnect with `Last-Event-ID` (or `?from_seq=`) to resume without gaps. Reading a run needs the
-`runs:read` scope (your own runs) or `iam:admin`. Event types are listed in
+Reconnect with `Last-Event-ID` (or `?from_seq=`) to resume without gaps. Whoever started a run may always
+read it; `runs:read` (or `iam:admin`) reads every run of the tenant. Event types are listed in
 [Runtime](../internals/runtime.md#journal-events).
 
 ---

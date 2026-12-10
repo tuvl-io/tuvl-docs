@@ -17,7 +17,7 @@ lets every developer read what the rest of the team did, from their terminal and
 Flightlog is a separate, self-hosted service. You run it; tuvl sends to it only if the project turns on [**developer telemetry**](../../internals/dev-telemetry.md)
 on (`tuvl set dev-telemetry https://flightlog.example.com`). It is open source under the Apache License 2.0.
 
-- **Small surface.** Four developer endpoints, two health checks and nothing else. No web UI, no admin endpoint, no
+- **Small surface.** Five developer endpoints, two health checks, an optional metrics endpoint and nothing else. No web UI, no admin endpoint, no
   interactive API pages. You administer it from a terminal on the server.
 - **Real storage.** SQLite for one file and a quick start, PostgreSQL for a company.
 - **A token per developer.** Developers register once with a team's join code and get a token of their own. The server
@@ -54,6 +54,10 @@ tuvl register developer                      # name and email (defaults: git), i
 tuvl check dev-telemetry
 tuvl list team-activity
 ```
+
+In CI or on a shared runner, set the token in `TUVL_DEV_TELEMETRY_TOKEN` and the collector's address, as it stands in
+`.tuvl/dev-telemetry.yaml`, in `TUVL_DEV_TELEMETRY_SERVER` (tuvl 2.2.0 and later); without the address the token is not
+used and the events wait in the queue.
 
 ## The commands
 

@@ -1,25 +1,26 @@
 # Redis Configuration
 
-Redis is an optional but **strongly recommended** infrastructure dependency for tuvl.
-It is used for:
+Redis is optional. tuvl keeps three kinds of short-lived security state in one shared store:
 
-| Feature | Without Redis | With Redis |
-|---------|--------------|------------|
-| OAuth CSRF state tokens | In-process dict (single worker only) | Shared across all workers |
-| Token revocation blacklist | In-process dict (single worker only) | Shared across all workers |
+| State | Without Redis | With Redis |
+|-------|---------------|------------|
+| OAuth sign-in state (CSRF state, PKCE verifier, device logins) | Postgres, the primary datasource (`tuvl_system_oauth_states`) | Redis |
+| Token revocation (logout, refresh) | Postgres (`tuvl_system_iam_revoked_tokens`) | Redis |
+| Session end (deactivation, role or password change) | Postgres (`tuvl_system_iam_session_ends`) | Redis |
+
+Either way every worker and replica sees what another one wrote, and it survives a restart: a sign-in
+callback may land on any worker, and a logout holds everywhere. Running several workers
+(`tuvl serve app --workers 4`) works with Postgres alone.
 
 ---
 
-## When Is Redis Required?
+## When to add Redis
 
-Redis is **required** for any multi-worker or multi-process deployment. If you run
-more than one tuvl worker (e.g. `tuvl serve app --workers 4`), there is no shared memory
-between processes. Without Redis:
+Add Redis when you want these lookups off your database: each authenticated request checks the store, and
+Redis answers are fast and expire on their own. In Postgres a worker keeps the answer for
+`TUVL_SESSION_CACHE_SECONDS` (default 5) to spare the database a read per request.
 
-- An OAuth callback routed to a different worker than the one that generated the state will **always fail** the CSRF check.
-- A token revoked via `POST /auth/logout` on one worker **will still be accepted** by all other workers.
-
-In single-worker `tuvl dev` mode Redis is optional — the in-process fallback is sufficient.
+When the store cannot be reached, a request with a token is refused with HTTP 503, never let in.
 
 ---
 
@@ -41,13 +42,27 @@ spec:
     password: ${REDIS_PASSWORD:}    # empty string → no AUTH command sent
 ```
 
-tuvl picks up the first `type: redis` datasource (sorted alphabetically by name) and
-attempts to connect at startup.
+Or give one URL; it wins over the parts:
+
+```yaml title="datasources/redis-primary.yaml"
+kind: DataSource
+version: v1
+metadata:
+  name: redis-primary
+spec:
+  type: redis
+  connection:
+    url: ${REDIS_URL}    # redis://, rediss:// (TLS) or unix:///path/to/redis.sock?db=0
+```
+
+tuvl uses the first `type: redis` datasource by `metadata.name` (sorted alphabetically) and
+connects to it at startup.
 
 ### Connection Properties
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
+| `url` | string | *(none)* | `redis://[:password@]host:port/db`, `rediss://…` for TLS, or `unix://` for a socket |
 | `host` | string | `localhost` | Redis server hostname or IP |
 | `port` | integer | `6379` | Redis server port |
 | `db` | integer | `0` | Database index (0–15) |
@@ -75,28 +90,18 @@ The `${VAR:default}` syntax used in the YAML is resolved before connecting:
 
 ## Startup Behaviour
 
-When tuvl starts, it logs one of the following:
+At startup tuvl logs one of these events:
 
-```
-🟥  Redis connected: localhost:6379 db=0 (datasource: 'redis-primary')
-```
+| Event | When | Then |
+|-------|------|------|
+| `redis.connected` | Redis answered | The shared state lives in Redis |
+| `redis.not_configured` | No `type: redis` datasource | The shared state lives in Postgres |
+| `redis.unreachable.fallback_postgres` | A Redis datasource is configured but does not answer | This process uses Postgres |
 
-or, if no datasource is configured or connection fails:
-
-```
-ℹ️  No Redis datasource configured — OAuth state and token blacklist will use
-    in-process memory (not suitable for multi-worker deployments).
-```
-
-or, if the datasource is configured but the server is unreachable:
-
-```
-⚠️  Redis datasource 'redis-primary' (localhost:6379) is unreachable: ...
-    — falling back to in-process memory.
-```
-
-tuvl **never fails to start** due to Redis being unavailable. The fallback is automatic.
-Redis availability is checked at the point of use via `is_redis_available()`.
+To make a deployment refuse to start without Redis, set `TUVL_REQUIRE_REDIS=true`: with no Redis
+datasource, no `redis` package or an unreachable server, startup stops with an error that says which.
+Use it when several workers or replicas run, so that none of them falls back to Postgres while the others
+use Redis: state written in one store is not seen through the other.
 
 ---
 
@@ -148,11 +153,11 @@ volumes:
 
 | Provider | Notes |
 |----------|-------|
-| **AWS ElastiCache** | Set `host` to the primary endpoint; use `password` for auth token |
-| **Redis Cloud** | Standard connection; enable TLS if required (not yet built-in; use a tunnel) |
-| **Upstash** | REST API not supported; use the standard TCP endpoint |
-| **Render / Railway** | Use the internal `REDIS_URL`; parse host/port/password from it manually |
-| **Azure Cache for Redis** | Use non-TLS port `6379` for simplicity or configure a TLS proxy |
+| **AWS ElastiCache** | Set `host` to the primary endpoint and `password` to the auth token, or a `rediss://` `url` with in-transit encryption |
+| **Redis Cloud** | `url: rediss://…` for TLS |
+| **Upstash** | Use the TCP endpoint as a `rediss://` `url` (the REST API is not used) |
+| **Render / Railway** | `url: ${REDIS_URL}` with the internal URL they provide |
+| **Azure Cache for Redis** | `url: rediss://:<access key>@<name>.redis.cache.windows.net:6380/0` |
 
 ---
 
@@ -164,5 +169,5 @@ Redis can be configured directly from the tuvl UI:
 2. Fill in the host, port, db index, and optional password
 3. Click **Save** — the YAML file will be written to `datasources/redis-primary.yaml`
 
-The status badge shows **Configured** when the file exists. The actual Redis connectivity
-is only visible in the server logs at startup.
+The status badge shows **Configured** when the file exists. Whether Redis answered shows in the server
+logs at startup.

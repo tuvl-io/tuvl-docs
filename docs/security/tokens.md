@@ -27,6 +27,7 @@ Authorization: Bearer eyJhbGciOiJFZERTQSIsImtpZCI6Ii4uLiJ9.eyJpc3MiOiJ0dXZsIiwuL
   "groups": ["hr_manager"],
   "scopes": ["requisition:write", "candidate:read"],
   "tenant": "acme",
+  "idp": "central",
   "iat": 1747094400.123,
   "exp": 1747180800,
   "jti": "9f2c…"
@@ -40,6 +41,7 @@ Authorization: Bearer eyJhbGciOiJFZERTQSIsImtpZCI6Ii4uLiJ9.eyJpc3MiOiJ0dXZsIiwuL
 | `groups` | The user's IAM role names |
 | `scopes` | The scopes those roles grant |
 | `tenant` | The tenant id — multi-tenant deployments only |
+| `idp` | The central tuvl IAM (`provider: tuvl`) the session started at — only for such a sign-in |
 | `iat` | Issued at (seconds, millisecond precision) |
 | `exp` | Expiry (seconds) — omitted only when `TUVL_TOKEN_TTL_SECONDS=0` |
 | `jti` | A unique token id |
@@ -78,6 +80,11 @@ TUVL_TOKEN_TTL_SECONDS=3600   # 1 hour
 Setting `TUVL_TOKEN_TTL_SECONDS=0` omits `exp` entirely. This is **not recommended for
 production** — such tokens end only by revocation or a session end.
 
+A token from a sign-in through a central tuvl IAM carries `idp` and lasts no longer than the IAM vouches
+for the session: its `expires_in` (`TUVL_OIDC_ACCESS_TOKEN_SECONDS` there, 600 by default), or 600 seconds
+when it gives none. Refreshing such a token asks the IAM again; while it cannot be reached, the refresh
+answers `503`.
+
 An expired token is refused by signature verification itself:
 
 ```json
@@ -112,9 +119,9 @@ Clients can tell when to refresh by reading `exp` — `@tuvl/client` has `isToke
 
 ## Revocation and Session Ends
 
-**Revocation.** Logout and refresh put the token on a **blacklist** that every request
-checks, so it's refused even before `exp`. The blacklist stores the **SHA-256 hash** of each
-token — the raw token is never persisted.
+**Revocation.** Logout and refresh revoke the token, and every request checks for that, so it's
+refused even before `exp`. A revocation is stored under the token's `jti` — the raw token is never
+persisted.
 
 **Session ends.** When a user's access shrinks — deactivated, password changed, deleted, a
 role removed, or a role they hold deleted or stripped of a scope — tuvl records *sessions
@@ -126,13 +133,13 @@ sign-in.
 
 | Backend | When used | Scope |
 |---------|-----------|-------|
-| **Redis** | A `type: redis` datasource is configured | Shared across all workers |
-| **In-process dict** | No Redis configured (fallback) | Single worker only |
+| **Redis** | A `type: redis` datasource is configured and reachable | Shared across all workers |
+| **Postgres** | Otherwise: the primary datasource | Shared across all workers |
 
-!!! warning "Multi-worker deployments"
-    Without Redis, a token revoked (or a session ended) by one worker is still accepted by
-    the others, because each process has its own store. Configure a Redis datasource before
-    scaling to multiple workers. See [Redis Configuration](../configuration/redis.md).
+Either way a revocation or session end written by one worker, or by `tuvl iam`, holds on every worker
+and survives a restart. With Postgres each worker keeps an answer for `TUVL_SESSION_CACHE_SECONDS`
+(default 5). When the store cannot be reached, a request with a token is refused with
+`503`, never let in. See [Redis Configuration](../configuration/redis.md).
 
 Entries live as long as a token can (the token TTL), then expire on their own.
 
@@ -211,7 +218,7 @@ call `GET /auth/me` when those matter.
 | **No algorithm confusion** | Only `EdDSA` is accepted: `alg: none` and HMAC tokens keyed with the public key are refused |
 | **Required claims** | `iss`, `sub` and `iat` must be present; `iss` must be `tuvl`; claims are shape-checked |
 | **Expiry** | `exp` is signed and checked on every request |
-| **Revocation** | SHA-256 blacklist in Redis or in-process memory |
+| **Revocation** | Revoked `jti`s in Redis or Postgres, shared by every worker |
 | **Immediate access removal** | Session ends refuse tokens issued before a user's access shrank |
 | **Name injection prevention** | Scope/group values validated against `^[\w:.\-/]+$` before minting |
 

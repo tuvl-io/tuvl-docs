@@ -35,11 +35,21 @@ spec:
 
 | Property | Type | Required | Description |
 |----------|------|----------|-------------|
-| `host` | string | Yes | Database server hostname |
+| `host` | string | Yes | Database server hostname, or a Unix socket directory (`/run/postgresql`) |
 | `port` | integer | No | Port number (default: 5432) |
 | `database` | string | Yes | Database name |
 | `username` | string | Yes | Connection username |
 | `password` | string | Yes | Connection password |
+| `ro_host` | string | No | A read replica: reads get their own pool on this host |
+
+Instead of the parts, `connection` can take one standard URL, which wins over them:
+
+```yaml
+spec:
+  type: "postgresql"
+  connection:
+    url: "${DATABASE_URL}"   # postgresql://user:pass@host:6432/db?sslmode=require
+```
 
 ## Pool Configuration
 
@@ -47,6 +57,11 @@ spec:
 |----------|------|---------|-------------|
 | `min_size` | integer | 5 | Minimum connections to maintain |
 | `max_size` | integer | 20 | Maximum connections allowed |
+| `poolclass` | string | `QueuePool` | `NullPool` leaves pooling to an external pooler such as PgBouncer |
+| `statement_cache_size` | integer | asyncpg's | `0` behind PgBouncer in transaction mode, where prepared statements do not survive |
+| `command_timeout` | number | *(none)* | Seconds before asyncpg gives up on a statement |
+| `server_settings` | map | *(none)* | Postgres settings for each connection (`application_name`, …) |
+| `ssl` | string | *(none)* | TLS mode passed to asyncpg: `require`, `verify-ca`, `verify-full`, … |
 
 ### Tuning Guidelines
 
@@ -113,7 +128,7 @@ spec:
 
 ## SSL/TLS Configuration
 
-For secure connections:
+For secure connections, set `pooling.ssl`:
 
 ```yaml
 spec:
@@ -125,10 +140,12 @@ spec:
     database: "${POSTGRES_DB}"
     username: "${POSTGRES_USER}"
     password: "${POSTGRES_PASSWORD}"
-  ssl:
-    mode: "require"           # disable, allow, prefer, require, verify-ca, verify-full
-    ca_cert: "/path/to/ca.crt"
+  pooling:
+    ssl: "verify-full"        # disable, allow, prefer, require, verify-ca, verify-full
 ```
+
+With `verify-ca` or `verify-full`, asyncpg reads the CA certificate from the file named by
+`PGSSLROOTCERT` (default `~/.postgresql/root.crt`). With a `url`, `?sslmode=require` does the same.
 
 ## Docker Compose Example
 
@@ -245,17 +262,16 @@ pooling:
 ### 4. Use SSL in Production
 
 ```yaml
-ssl:
-  mode: "verify-full"
-  ca_cert: "${SSL_CA_PATH}"
+pooling:
+  ssl: "verify-full"   # CA certificate from PGSSLROOTCERT
 ```
 
 ---
 
 ## Redis Configuration
 
-Redis is a second supported datasource type used for distributed state — specifically
-OAuth CSRF tokens and the token revocation blacklist.
+Redis is a second supported datasource type. When one is configured and reachable, it holds the shared
+security state — OAuth sign-in state, token revocation and session end — that otherwise lives in Postgres.
 
 ```yaml title="datasources/redis-primary.yaml"
 kind: DataSource
@@ -275,20 +291,20 @@ spec:
 
 | Property | Type | Default | Description |
 |----------|------|---------|-------------|
+| `url` | string | *(none)* | `redis://`, `rediss://` (TLS) or `unix://`; wins over the parts |
 | `host` | string | `localhost` | Redis server hostname |
 | `port` | integer | `6379` | Redis server port |
 | `db` | integer | `0` | Database index (0–15) |
 | `password` | string | *(none)* | AUTH password; omit for unauthenticated connections |
 
 !!! note "Selection logic"
-    When multiple `type: redis` datasource files exist, tuvl picks the one that sorts
-    first alphabetically by filename. Name your primary Redis file `redis-primary.yaml`
-    or `00-redis.yaml` to ensure predictable selection.
+    When several `type: redis` datasources exist, tuvl uses the one whose `metadata.name`
+    sorts first alphabetically.
 
-!!! warning "Multi-worker requirement"
-    Without a configured and reachable Redis datasource, OAuth state tokens and the token
-    revocation blacklist fall back to in-process memory. This is only safe for single-worker
-    development. For production multi-worker deployments Redis is **required**.
+!!! note "Without Redis"
+    Without a reachable Redis datasource the same state lives in the primary Postgres database,
+    shared by every worker. `TUVL_REQUIRE_REDIS=true` makes startup fail instead when Redis is
+    missing or unreachable.
 
 For full details on scaling considerations and Docker setup, see [Redis Configuration](redis.md).
 
