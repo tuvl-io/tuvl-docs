@@ -154,10 +154,12 @@ spec:
       note: str?             # other parts are text; a list or object is sent as JSON text
   agents:
     - id: read
+      description: Read the uploaded invoice
       engine: tool
       tool: { use: storage, store: inbox, op: get, key: "{{ invoice.key }}", as: base64 }
       inputs: { invoice: file }
       outputs: { content: str }
+      routes: { default: END, not_found: END.failed, error: END.failed }
 ```
 
 A `file` value has `store`, `key`, `name`, `size`, `content_type` and `sha256`. `{{ invoice.key }}` works
@@ -195,7 +197,7 @@ the upload settings.
 | Secrets | `${ENV}` references only; never in logs, spans, the journal or errors. Presigned URLs are not journaled |
 | Read-only | Enforced by the validator and again by the client |
 | Destructive | `delete` has the `destructive` effect, so `policy.require_human_before` and loop-tool approval apply |
-| Logs | `httpx` request logs have `sig`, `X-Amz-Signature` and token query values redacted |
+| Logs | `httpx` request lines are not logged (its logger is at `WARNING`); as a backstop, the log filter redacts `sig`, `X-Amz-Signature` and token query values |
 
 ## Validation
 
@@ -222,12 +224,17 @@ tuvl list objects invoices 2026/
 tuvl check system                   # also lists stores and the environment variables they still need
 ```
 
-**Insight → Configure → Storage** lists the stores, shows missing environment variables, checks a
-connection and browses objects read-only. New stores are YAML files in `storage/`.
+**Insight → Configure → Storage** creates and edits stores with a form: the provider, where the objects
+live, the credentials (as `${ENV_VAR}` references) and the options, with the file's YAML beside it. **Advanced**
+edits the YAML as text, and the form follows it. A save from the form rewrites only the keys that changed, so the
+file's comments stay. A file the engine could not load (a missing bucket, a literal key, a limit out of range) is
+refused with the reason, so a save cannot stop `tuvl dev` from restarting; a file that is not YAML opens in a text
+editor with its error. The page also lists the environment variables a store still needs, checks a connection and
+browses objects read-only. Stores are YAML files in `storage/`.
 
 ## Operations
 
-- **Retries.** Connection errors, timeouts, 429 and 5xx are retried up to three times with backoff;
+- **Retries.** Connection errors, timeouts, 429 and 5xx are tried up to three times in all (two retries) with backoff;
   these operations are idempotent, and exclusive writes use a precondition
   (`If-None-Match: *`, `ifGenerationMatch=0`) so a retry cannot overwrite.
 - **Telemetry.** Each call is an OpenTelemetry span `storage <op>` with the provider, store and op.

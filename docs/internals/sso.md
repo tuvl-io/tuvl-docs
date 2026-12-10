@@ -63,7 +63,7 @@ mounts:
 | `GET /oidc/authorize` | `response_type=code`, PKCE `S256` required, `state`, `nonce`, `prompt=none\|login`, `max_age` |
 | `POST /oidc/login` | the sign-in form posts here (`GET /oidc/authorize` shows it) |
 | `POST /oidc/token` | `authorization_code` and `refresh_token`; `client_secret_basic` or `client_secret_post` |
-| `GET /oidc/userinfo` | claims for the access token's scopes |
+| `GET /oidc/userinfo` (or `POST`) | claims for the access token's scopes |
 | `GET /oidc/logout` | ends the single sign-on session (`client_id` or `id_token_hint`, `post_logout_redirect_uri`, `state`) |
 | `POST /oidc/roles` | an application publishes its roles (client credentials) |
 
@@ -142,6 +142,9 @@ spec:
   sync_roles: true                   # default: the central IAM decides who holds them
   local_login: "off"                 # default; "admins" or "all" re-open /auth/token
 ```
+
+The issuer can be a `${VAR}` (checked when the file loads). In Insight, Federation → **+** → *tuvl central IAM*
+writes this file: the issuer, the client and its secret, the role options and local sign-in.
 
 Set `TUVL_OAUTH_BASE_URL` to the application's public address (the redirect is
 `{TUVL_OAUTH_BASE_URL}/auth/oauth/central/callback`) and `TUVL_OAUTH_UI_REDIRECT_URL` to the page that takes

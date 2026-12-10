@@ -105,10 +105,10 @@ spec:
 
 | Group | Routes | Dev server | Production default |
 |---|---|---|---|
-| `auth` | `/auth/*`: token, refresh, logout, JWKS, `me`, OAuth login | mounted | mounted |
-| `iam` | `/auth/bootstrap`, `/auth/admin/*`: users, roles, federation providers | mounted | **not mounted** (production IAM is `tuvl iam`) |
+| `auth` | `/auth/*`: token, refresh, logout, JWKS, `me`, OAuth login; with `TUVL_OIDC_ISSUER` set, also `/.well-known/openid-configuration` and `/oidc/*` ([sso](sso.md)) | mounted | mounted |
+| `iam` | `/auth/bootstrap`, `/auth/admin/*`: users, roles, federation providers, and `/auth/admin/oidc/*` (client roles) with `TUVL_OIDC_ISSUER` set | mounted | **not mounted** (production IAM is `tuvl iam`) |
 | `roles` | `/auth/roles/*`: list roles, find users, add or remove a member, disable or enable a role (needs `roles:manage`) | mounted | **not mounted** (opt in for an in-app role screen) |
-| `runs` | `/api/runs/*`, `/api/approvals/*`, `POST /api/workflows/{name}/runs` | mounted | **always mounted**; it cannot be switched off |
+| `runs` | `/api/runs/*` (with a run's webhook notifications, `/api/runs/{id}/webhooks`, and their redelivery), `/api/approvals/*`, `POST /api/workflows/{name}/runs` | mounted | **always mounted**; it cannot be switched off |
 | `admin` | `/admin/*`: engine administration | mounted | **not mounted** |
 | `artifacts` | `/api/artifacts/*` | mounted | **not mounted** |
 | `system` | `/api/_system/*`: introspection | mounted | **not mounted** |
@@ -180,6 +180,9 @@ Export never replaces the REST route. For coding agents *building* a project, se
 npm install @tuvl/client
 npx tuvl-client generate --url http://localhost:8885 --out src/tuvl.generated.ts
 ```
+
+`@tuvl/client` 2.2 types the profile `getMe()` returns from tuvl 2.2; `@tuvl/client` 2.1 keeps working against a 2.2
+server.
 
 ```ts
 import { RunHandle, TuvlClient } from "@tuvl/client";

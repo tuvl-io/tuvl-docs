@@ -44,6 +44,10 @@ From 2.1.1 the tuvl agent is also a plugin, for the work before a project exists
 spec approval, a deploy an agent starts, and upgrading tuvl. [Coding agents and the tuvl agent](../internals/coding-agents.md)
 lists the install command for each coding agent, how tuvl recognises it, and what the gates do not stop.
 
+From 2.2.0 you can hand the spec and deploy approvals to the agent you run yourself, and only you can:
+`TUVL_AGENT_APPROVALS=spec,deploy` in the shell that starts it, or `agent_approvals: [spec, deploy]` in your own
+`.tuvl/agent.yaml`. The record then names the agent. [Letting your agent approve](../internals/coding-agents.md#letting-your-agent-approve)
+
 ## Connect `tuvl serve mcp`
 
 ```json title=".mcp.json"

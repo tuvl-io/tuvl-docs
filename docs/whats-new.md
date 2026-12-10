@@ -13,22 +13,44 @@ journaled**, and projects are built **spec-first**. The full list of changes is 
 **One tuvl application can be the sign-in for all the others**, and **a project can ship as one signed, encrypted
 file** that a host runs without the project directory or Insight.
 Image and archive shipping and directory-mode `tuvl dev` / `tuvl serve app` work as before.
-Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl[standard]==2.2.0"`).
+Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl[standard]==2.2.0"`); `@tuvl/client`
+2.2.0 goes with it (`npm install @tuvl/client`).
 
 !!! warning "Before you upgrade from 2.1.1"
+    Check first, with the new tuvl: `uvx --from "tuvl[standard]==2.2.0" tuvl upgrade project --to 2.2.0 --check`
+    reports which of these points apply to your project, with the file and line, and `tuvl upgrade project --to 2.2.0`
+    applies the automatic ones. [Upgrading a project](internals/project.md#upgrading-a-project)
+
     - **Connection settings that were ignored now apply.** If a `DataSource` or Redis `connection` already has a `url`,
       it is now used instead of `host`, `port` and the other parts. The same goes for `statement_cache_size` and `ssl`
       under a `DataSource`'s `pooling`.
     - A log query on the `host`, `port` or `database` fields of `postgres.engine.building` has to use `where`.
     - **Multi-tenant:** apply `tuvl generate rls` before the upgrade and run as a role that is neither a superuser nor
       `BYPASSRLS`; a production server now refuses to start otherwise.
-    - **Run `tuvl generate lock` once** if the project has structured artifacts (guardrails, judges, rules, hooks, MCP
-      servers): their content hash is computed differently.
+    - **Run `tuvl generate lock` once after the upgrade.** `tuvl.lock` records the tuvl version, so `tuvl ship` stops
+      (V024) until it is regenerated; the content hash of structured artifacts (guardrails, judges, rules, hooks, MCP
+      servers) changes too.
+    - **Approve your specs again before the next `tuvl ship`.** An approval now covers the front matter's `workflow:`
+      as well as the body, and the ship gate is stricter for approved specs: a missing task list, a step without a
+      task, or an agent or workflow that no spec lists stops it. `tuvl verify spec` also reports triggers the spec's
+      `Trigger:` line does not declare (R001), decide rules past the spec's (R007) and code blocks in `# Data` or
+      `# Flows` (S001).
+    - **Approvals need a person.** `tuvl approve spec` needs a terminal (as `tuvl approve deploy` does), approving in
+      Insight asks for the six-digit code the terminal running `tuvl dev` shows, and a deploy approval needs an audit
+      ledger that verifies; approvals recorded by 2.1.1 do not count.
+    - **Coding agents and Insight jobs no longer inherit the dev server's environment**: only the documented
+      variables pass ([Coding agents](internals/coding-agents.md)).
+    - **A `parallel` step's branches are linted**: an `llm` branch needs `budget.max_tokens` and `budget.timeout`.
     - **A guardrail with a JSON-Schema keyword the engine does not apply** (`oneOf`, `anyOf`, `format`, `$ref`, …) now
       stops the load; `tuvl lint project` reports it first.
     - **Clients of `/models` routes send every required `uuid`, `date` and `timestamp` field**; a missing one is `422`.
     - **A local store's `root`** has to be under `./data/`, in a hidden directory or outside the project. YAML under
-      `data/` or `idea/` is no longer loaded.
+      `data/`, `idea/` or the top-level `deploy/` folder is no longer loaded.
+    - **`tuvl ship` refuses a few layouts:** delete `deploy/Dockerfile.dockerignore`, replace symbolic links in shipped
+      folders with the files, and regenerate a `deploy/Dockerfile` kept from an older tuvl with
+      `tuvl ship --no-image --force`.
+    - **`bigint` and `numeric` model fields** are `BIGINT` and `NUMERIC` columns in new tables; an existing column keeps
+      its type, and the server logs `models.column_type.differs` for each until you alter it.
     - **`/api/artifacts` with `artifacts:write`** uploads prose only; structured artifacts take `iam:admin`.
     - **A `roles:manage` holder** manages only the roles they hold themselves.
     - **Developer telemetry with a token from the environment** also needs `TUVL_DEV_TELEMETRY_SERVER`; `token_env` and
@@ -42,7 +64,9 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
     - **The Claude Code guard of the tuvl agent** no longer lets `tuvl lint`, `verify`, `check system`, `list` or `show`
       through without asking: your permission settings decide them.
 
-    In a project, run `tuvl update skills` to get the updated skills.
+    In a project, run `tuvl update skills` to get the updated skills. Every point, with its detail, is in the
+    [changelog](https://github.com/tuvl-io/tuvl/blob/main/CHANGELOG.md). From 2.2.0b1, nothing in your YAML has to
+    change: `tuvl upgrade project --to 2.2.0` moves the pins, updates the skills and regenerates `tuvl.lock`.
 
 **Central IAM and single sign-on**
 
@@ -78,9 +102,18 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
 **Sign-in**
 
 - `GET /auth/me` also returns the signed-in user's `email`, `first_name`, `last_name`, `federated_provider` and
-  `created_at`, so an app can show who is signed in without `iam:admin`.
+  `created_at`, so an app can show who is signed in without `iam:admin`. `@tuvl/client` 2.2.0 types them in
+  `getMe()`; its 2.1.1 keeps working against a 2.2 server.
 
 **Coding agents and tooling**
+
+- **`tuvl upgrade project --to VERSION`** reports which upgrade points apply to a project, with the file and line, and
+  applies the automatic ones on a clean git tree; the `tuvl-upgrade` skill guides a coding agent through the rest.
+  [Upgrading a project](internals/project.md#upgrading-a-project)
+- **You can hand the spec and deploy approvals to the coding agent you run yourself**:
+  `TUVL_AGENT_APPROVALS=spec,deploy` in the shell that starts it, or `agent_approvals: [spec, deploy]` in
+  `.tuvl/agent.yaml`. The default stays a person at a terminal, an agent that tuvl starts never gets them, and the
+  record names the agent. [Letting your agent approve](internals/coding-agents.md#letting-your-agent-approve)
 
 - The dev MCP server gains `bundle_preview` and `verify_bundle`; neither signs, ships or takes a private key.
 - Skills for shipping, `code` agents and data cover bundles and connection URLs, and the agent plugin asks before
@@ -91,6 +124,11 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
 
 **Fixed**
 
+- The federation admin API (and so Insight) refuses a `custom` provider without its three endpoints and scope, and
+  `pkce: false` for `provider: tuvl`; such a `custom` file answers `501` at sign-in instead of `500`, and a `tuvl`
+  provider always uses PKCE. An issuer given as a `${VAR}` is accepted.
+- The dev API refuses to save a `storage/` file the engine could not load, instead of leaving `tuvl dev` unable to
+  restart; `tuvl import idea --initials` keeps the rest of `.tuvl/agent.yaml`.
 - Insight saves, opens and deletes federation providers again; it used to send `name.yaml` where the API takes the
   provider name, which older versions stored as `federation/name.yaml.yaml`
   ([#133](https://github.com/tuvl-io/tuvl/issues/133)).
@@ -127,7 +165,14 @@ Install it with `uv tool install "tuvl[standard]==2.2.0"` (or `pip install "tuvl
 - **Development surfaces:** the `/dev` gate holds with a root path, and the Claude Code guard starts on the Python a
   Mac ships with.
 
-**Insight on large projects**
+**Insight**
+
+- **Storage creates and edits stores with a form**, as the other configuration pages do, with the file's YAML beside
+  it and **Advanced** to edit the YAML as text; a save from the form keeps the file's comments.
+  [Blob Storage](internals/storage.md#command-line-and-insight)
+- **Federation asks each provider type for what it takes**: a central tuvl IAM its issuer, client, role options and
+  local sign-in; a custom provider its three endpoints and scope; Google, GitHub and Microsoft show their built-in
+  addresses as the values an override replaces. [Federation](insight/federation.md#configuring-a-provider-in-the-portal)
 
 - **Insight stays responsive while it checks the project.** Validation, task status, verification, codegen and test
   runs run in a process of their own: the dev server keeps answering, and a check no longer reloads what the running

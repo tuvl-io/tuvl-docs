@@ -62,7 +62,7 @@ async def issue_refund(inp: IssueRefundIn, ctx: Ctx) -> IssueRefundOut:
 | Signature | `async def f(inp: <Id>In, ctx: Ctx) -> <Id>Out` or `tuple[<Id>Out, str]`. `tuvl generate code` writes the decorator, signature and docstring; you write the body. |
 | Signals | Returning `Out` emits `default`; `(Out, "signal")` emits that signal (it must be routed); an exception emits `error` (`code_exception`). |
 | `ctx.db` | Unit of work restricted to `spec.models`; read-only when `effect: read` (a write raises). Writes commit with the step's checkpoint. |
-| `ctx` | `ctx.log` (structlog, bound to the run and agent), `ctx.run_id`, `ctx.principal`, `ctx.idempotency_key`, `ctx.http` (shared HTTP client), `ctx.artifact(ref)`, `ctx.params` (`code.with`: `${VAR}` / `${VAR:default}` read the environment, then `{{ }}` templates are rendered), `ctx.agent_id` |
+| `ctx` | `ctx.log` (structlog, bound to the run and agent), `ctx.run_id`, `ctx.principal`, `ctx.idempotency_key`, `ctx.http` (shared HTTP client), `ctx.artifact(ref)`, `ctx.storage(name)` (a `kind: Storage` store), `await ctx.read_file(ref)` (the bytes of a `file` input), `ctx.params` (`code.with`: `${VAR}` / `${VAR:default}` read the environment, then `{{ }}` templates are rendered), `ctx.agent_id` |
 | `effect` | Declared, because it can't be derived from Python. It drives policy (`require_human_before`) and MCP annotations. |
 
 **Configuration and secrets.** A code agent never reads `os.environ` (rule C004). Pass what it needs through `code.with`: `with: { api_key: "${CRM_KEY}", base: "${CRM_URL:https://crm.example.com}" }` reaches the function as `ctx.params`. The references are expanded in the document's own text, before the templates are rendered, so a value that arrives through `{{ }}` is data and is never read as a variable. A variable with no default that is not set fails the agent.
@@ -74,13 +74,17 @@ output; ingest writes the new document id to its optional single output. The `tu
 reserved.
 
 **Memory built-ins.** `tuvl.memory_remember` and `tuvl.memory_recall` let an agent remember across runs, in an
-ordinary `kind: Collection`:
+ordinary `CollectionConfig`:
 
 ```yaml
-- { id: recall,   engine: code, effect: read, inputs: { question: str }, outputs: { memories: "list[json]" },
-    code: { run: tuvl.memory_recall,   with: { collection: support_memory, query: "{{ question }}", window: 5, top_k: 3 } } }
-- { id: remember, engine: code, inputs: { turn: str }, outputs: { stored: bool },
-    code: { run: tuvl.memory_remember, with: { collection: support_memory, text: "{{ turn }}" } } }
+- { id: recall, description: Recall what this user said before, engine: code, effect: read,
+    inputs: { question: str }, outputs: { memories: "list[json]" },
+    code: { run: tuvl.memory_recall, with: { collection: support_memory, query: "{{ question }}", window: 5, top_k: 3 } },
+    routes: { default: answer, error: END.failed } }
+- { id: remember, description: Remember this turn, engine: code, effect: write,
+    inputs: { turn: str }, outputs: { stored: bool },
+    code: { run: tuvl.memory_remember, with: { collection: support_memory, text: "{{ turn }}" } },
+    routes: { default: END, error: END.failed } }
 ```
 
 - **Whose memory.** The owner is `code.with.key` when given, otherwise the signed-in principal; with neither, the step fails
@@ -163,7 +167,18 @@ as written, not the value.
 service (`http://orders.internal:8080/…`) is a fine target. A **host that arrives through `{{ }}`** (a caller or a model
 chose it) must resolve to a public address, and the request goes to the address that was checked; `allow_private: true`
 admits loopback, private and link-local ones for that host. The cloud-metadata address (`169.254.169.254` and its kin) is
-refused either way, with `destination_refused`. The response is read up to `TUVL_HTTP_TOOL_MAX_BYTES` (10 MiB); a larger
+refused either way, with `destination_refused`.
+
+A value rendered into the `url` stays in the part of the URL it was written in. In the host, a placeholder that is the
+whole host takes a host name or an IP address (`https://{{ host }}/…`), one that is part of it takes a single label
+(`https://{{ tenant }}.api.example.com/…`), and one after the `:` takes a port; in the path a value is one segment,
+percent-encoded (`/users/{{ id }}` with `../admin` asks for `/users/..%2Fadmin`, and `.` or `..` alone is refused); in the
+query or the fragment it is percent-encoded. A value cannot fill the scheme or the user info, so the `url` begins with
+`https://` written in the workflow. A value that does not fit is refused with `tool_args_invalid`, never rewritten. When
+values make up the host and the workflow does not name the domain they sit under (`https://{{ host }}/…`, or
+`https://api.{{ region }}/…`), a `${VAR}` in the `url` or the `headers` ends the step with `destination_refused`: an
+environment value goes only to a domain the author wrote (`https://{{ tenant }}.api.example.com/…` with
+`Authorization: "Bearer ${KEY}"` is sent). The response is read up to `TUVL_HTTP_TOOL_MAX_BYTES` (10 MiB); a larger
 one ends the step with `too_large` (route that signal, or it is an `error`).
 
 ### `use: storage`
@@ -260,7 +275,7 @@ llm:
   model: gpt-4o-mini
   prompt: "Answer the customer: {{ question }}"
   memory:
-    collection: support_memory     # a kind: Collection that holds the memories
+    collection: support_memory     # a CollectionConfig that holds the memories
     key: principal                 # whose memory: principal (default) | tenant | "{{ some_input }}"
     window: 5                      # the owner's latest memories handed to the agent
     recall_top_k: 3                # plus older ones related to the prompt
@@ -386,7 +401,7 @@ the results. The step is one agent of the parent; each item is a **child run** o
   description: Look the customer up in three places at once
   engine: parallel
   inputs:  { customer_id: uuid, name: str }
-  outputs: { profile: json, hit: bool, notes: "list[json]" }   # exactly the branches' outputs together
+  outputs: { profile: Customer, hit: bool, notes: "list[json]" }   # exactly the branches' outputs together
   parallel:
     on_error: fail                           # fail (default) | collect
     concurrency: 3                           # branches in flight (default: all)
@@ -394,7 +409,7 @@ the results. The step is one agent of the parent; each item is a **child run** o
       - id: crm
         engine: tool
         inputs:  { customer_id: uuid }
-        outputs: { profile: json }
+        outputs: { profile: Customer }                 # a db read outputs its model
         tool: { use: db, model: Customer, op: read, where: { id: "{{ customer_id }}" } }
       - id: sanctions
         engine: tool
@@ -417,6 +432,10 @@ one route, one place in the journal.
 - **Branches only read (V040).** A branch is a `tool` (db `read`/`list`, http `GET`/`HEAD`, storage reads), an `llm`, or a
   `code` agent with `effect: read`. Writes, destructive tools and MCP tools (their effect is unknown until listed) belong
   in a step of their own; so do `loop`, `human`, `decide`, `map` and a nested `parallel`.
+- **A branch is checked like an agent.** `tuvl lint project` applies the per-agent rules to each branch and reports
+  them at the branch: an `llm` branch sets `budget.max_tokens` and `budget.timeout` (V011), a `secure` field does not
+  reach its model (V020), its artifacts, types, memory and streaming are checked, and a `compensate` on a branch is
+  an error when it names no agent and ignored otherwise (V003; a branch only reads, so nothing compensates it).
 - **A session of its own.** Each branch runs in its own database session with the idempotency key
   `<step key>:<branch id>`; `transaction: per_run` is refused (V042).
 - **Outputs.** The step's outputs are all branches' outputs together; no name twice, nothing left over (V041). A branch
@@ -424,7 +443,8 @@ one route, one place in the journal.
 - **`on_error: fail`** stops the branches still running at the first failure and emits `error`
   (`parallel_branch_failed`, naming the branch). **`collect`** lets every branch finish; a failed branch's outputs are
   `null` (declare them optional), and the step emits `partial` when the workflow routes it, `default` otherwise.
-- **Timeout.** `budget.timeout` is for the whole step; when it passes, every branch is cancelled and the step emits `timeout`.
+- **Timeout.** `budget.timeout` is for the whole step; when it passes, every branch is cancelled and the step emits
+  `error` (`error_type: timeout`); a `parallel` step has no `timeout` signal to route (V004).
 - **Journal.** `parallel_started`, one `parallel_branch` per branch in the order they finish (ok, ms, tokens, reason),
   `parallel_finished`. A branch's own events (`tool_call`, `llm_turn`, ...) carry `branch` in the payload.
 - **Cost.** The worst-case tokens of a step are the sum of its branches' `max_tokens`; its determinism class is its

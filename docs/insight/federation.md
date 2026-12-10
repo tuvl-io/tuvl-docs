@@ -65,10 +65,24 @@ spec:
 
 ## Configuring a provider in the portal
 
-Click **+ New Provider** to open the creation form:
+Click **+** to open the form. It asks each provider type for what that type takes:
 
-| Field | Description |
-|-------|-------------|
+| Section | Fields | Provider types |
+|---------|--------|----------------|
+| Provider | Provider type, Name (used in its URLs; fixed once saved), Description, Enabled | all |
+| Credentials | Client ID and Client secret (`${ENV_VAR}` references); Tenant for Microsoft (`common` by default) | Google, GitHub, Microsoft, custom |
+| Central IAM | Issuer (it can be a `${VAR}`), and the client ID and secret the central IAM gave this application | tuvl |
+| Endpoints | Auth, Token and Userinfo URLs, Scope (required), PKCE | custom |
+| Roles and local sign-in | Sync roles, Publish roles, Local sign-in (`off`, `admins` or `all`) | tuvl |
+| Access control | Allowed domains (empty allows any), Allowed users (GitHub logins), Default role | all; Allowed users for GitHub |
+| Overrides | Auth, Token and Userinfo URLs, Scope and PKCE, shown against the type's built-in values | Google, GitHub, Microsoft |
+
+Choosing another type resets the settings of the old one, so a GitHub provider does not keep Google's scope. The
+file's YAML is beside the form and editable under **Advanced**. A save the server would refuse is stopped with the
+reason, and a field the type does not use is named and left out when the file is saved. Saving a provider restarts
+`tuvl dev`, which reloads the federation files.
+
+-------|-------------|
 | Name | The provider's name, used in its URLs; fixed once saved |
 | Description | Optional label |
 | Provider type | Google, GitHub, Microsoft / Azure AD, Custom OAuth2 or tuvl |
