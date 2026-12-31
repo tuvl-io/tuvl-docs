@@ -764,7 +764,7 @@ HTTP 403
 That is a deliberate rule: **nobody approves their own run**. The approver is a different user who
 holds the `approvals:decide` scope in the step's group. Create that person (this is also what the
 **IAM** page in Insight does). The first administrator comes from `POST /auth/bootstrap`, which works
-only while there are no users:
+only on a development server and only while there are no users:
 
 ```bash
 B=localhost:8885
@@ -914,7 +914,7 @@ tuvl ship -t registry.example.com/refunds:0.1.0    # add --push to push, --no-bu
 ```text
 Step 1/3 — validate
 ✓ Validation passed
-✓ tuvl.lock is current (tuvl 2.2.0)
+✓ tuvl.lock is current (tuvl 2.3.0)
 ✓ tuvl extras: none — the base install is enough
   not installed: mcp, redis, vector, otel-grpc
 Step 2/3 — deploy artifacts
@@ -952,7 +952,7 @@ one is missing. The container runs in production mode: no dev routes, no Insight
 does not include Postgres, so point `POSTGRES_HOST` at yours. More: [Shipping to production](shipping.md).
 
 !!! info "Or let a tuvl cloud run it"
-    `tuvl deploy` sends the project to a hosted tuvl cloud with a client token from its operator, so there is no image
+    `tuvl deploy --prod` sends the project to a hosted tuvl cloud with a client token from its operator, so there is no image
     or cluster to operate. A deploy that a coding agent starts
     [waits for your approval](shipping.md#when-a-deploy-waits-for-approval).
     [Deploy to a tuvl cloud](shipping.md#tuvl-deploy-deploy-to-a-tuvl-cloud)

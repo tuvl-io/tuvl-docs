@@ -56,7 +56,7 @@ uv tool install "tuvl[standard]"
     `tuvl[standard]` includes the dev server (`tuvl dev`), the built-in **tuvl insight** UI, hot-reload support, the development tools (`tuvl generate code`, `tuvl run tests`, `tuvl serve mcp`) and every production extra below. The base install is the engine and the production CLI. From 2.1 the development tools live in the separate `tuvl-insight` package that `[standard]` installs: on a base install they answer with how to get them ([Core and Insight](../internals/core-and-insight.md)). `tuvl ship` is a development tool too, so it needs `tuvl[standard]` on your machine; the production image it builds holds the base install and only the extras your project uses.
 
 !!! note "Upgrading"
-    `uv tool upgrade tuvl` (or `pip install -U "tuvl[standard]"`) installs the latest release, 2.2.0. Read [what's new](../whats-new.md#new-in-220) first if you run a production server.
+    `uv tool upgrade tuvl` (or `pip install -U "tuvl[standard]"`) installs the latest release, 2.3.0. Read [what's new](../whats-new.md#new-in-230) first if you run a production server.
 
 Verify the installation:
 
