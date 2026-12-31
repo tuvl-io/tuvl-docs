@@ -60,7 +60,7 @@ Package the project for production — validate, containerize, and emit a Helm c
 | Option | Value | Default | What it does |
 |---|---|---|---|
 | `--project-dir`, `-d` | DIRECTORY | `.` | Path to the tuvl project directory (contains config.yaml, models/, workflows/, etc.). |
-| `--tag`, `-t` | TEXT |  | Image reference to build. Defaults to <project>:<version>. |
+| `--tag`, `-t` | TEXT |  | Image reference to build. Defaults to <project>:<version>. bundle: the release tag, recorded in the bundle; it must be v<version>. |
 | `--no-build`, `--no-image` |  |  | Write the Dockerfile and Helm chart but skip the docker build. |
 | `--format` | TEXT | `image` | image (a docker image and a Helm chart), archive (the runtime files as a project you run with uv), both, or bundle (a signed, encrypted .tuvlpkg plugin bundle). |
 | `--archive-format` | TEXT | `tar.gz` | tar.gz or zip. |
@@ -78,17 +78,25 @@ Package the project for production — validate, containerize, and emit a Helm c
 | `--recipient-key-id` | TEXT |  | bundle: the recipient key's name in the envelope (default: its fingerprint). |
 | `--no-encrypt` |  |  | bundle: write the payload unencrypted, on purpose. |
 | `--allow-unlocked-deps` |  |  | bundle: ship although uv.lock is missing or stale. |
+| `--project-version` | TEXT |  | bundle: the version the bundle carries, in place of the one in pyproject.toml (a digit first, then letters, digits and . + _ -, at most 40 characters). |
+| `--version-from-tag` |  |  | bundle: the version the bundle carries is the tag without its leading v (--tag, or GITHUB_REF_NAME on a GitHub Actions tag build). |
+| `--ui` | PATH |  | bundle: carry this web UI folder (in the project, relative to it) under ui/. Default: spec.ui.dir in config.yaml. |
+| `--no-ui` |  |  | bundle: leave the web UI out, whatever config.yaml says. |
 | `--json` |  |  | bundle: print the result as JSON on stdout (logs go to stderr). |
 
 
 ### `tuvl deploy` *(toolchain)*
 
-Deploy this project to a tuvl cloud with a client token (cloud.tuvl.io by default).
+Send this project to a tuvl cloud with a client token (cloud.tuvl.io by default): the working folder to a development sandbox, or with --prod the signed bundle to production.
 
 | Option | Value | Default | What it does |
 |---|---|---|---|
 | `--project-dir`, `-d` | DIRECTORY | `.` | Path to the tuvl project. |
-| `--archive` | FILE |  | Deploy this archive (made by `tuvl ship --format archive`) instead of packaging the project. |
+| `--prod` |  |  | Deploy the project to production: the signed bundle (or archive) the platform takes, as `tuvl deploy` did before development sandboxes. Without it, the working folder goes to the project's development sandbox. --archive and --bundle imply it. |
+| `--region` | TEXT |  | The region to deploy to, for a platform with several (lower case letters, digits and hyphens, starting with a letter, at most 40 characters). Default: spec.deploy.region in config.yaml, then the platform's own default; nothing is sent when neither names one. |
+| `--archive` | FILE |  | Deploy this archive (made by `tuvl ship --format archive`) to production instead of packaging the project. |
+| `--bundle` | FILE |  | Deploy this bundle (a .tuvlpkg encrypted to this cloud's key, such as the one a waiting deploy kept) instead of packaging the project. |
+| `--sign-key` | TEXT |  | For a cloud that takes bundles: sign the bundle with this Ed25519 private key (a file holding base64, or env:NAME). Default: TUVL_BUNDLE_SIGN_KEY. |
 | `--url` | TEXT |  | The cloud to deploy to (default: $TUVL_CLOUD_URL, then https://cloud.tuvl.io). |
 | `--plan` | TEXT | `hobby` | The hosting plan for a new project (hobby or standard); its price is taken from your wallet. |
 | `--hostname` | TEXT |  | The name to serve a new deployment on (default: <project>.<the cloud's base domain>). |
@@ -1011,15 +1019,37 @@ Delete trace files (prompts, agent output) older than N days. The ledger is kept
 | `--older-than` | FLOAT | `30` | Days; the trace only, never the ledger |
 
 
+## `tuvl db`
+
+
+### `tuvl db migrate`
+
+Apply the pending migrations/*.sql to the primary database, in order and once each.
+
+| Option | Value | Default | What it does |
+|---|---|---|---|
+| `--project-dir`, `-d` | DIRECTORY |  | The project whose migrations/ to apply. Defaults to the current directory. |
+| `--bundle` | FILE |  | Apply the migrations of a signed .tuvlpkg bundle instead of a project directory. |
+| `--verify-key` | TEXT |  | With --bundle: the trusted Ed25519 public key (file, base64 or env:NAME). Default: TUVL_BUNDLE_VERIFY_KEY. Required. |
+| `--decrypt-key` | TEXT |  | With --bundle: the X25519 private key (file, base64 or env:NAME). Default: TUVL_BUNDLE_DECRYPT_KEY. |
+| `--env-file` | FILE |  | Variables added to the environment the datasource is read with; with --bundle, the environment the bundle is served with. |
+| `--dry-run` |  |  | Say what would run or be recorded; change nothing. |
+| `--mark-applied` | TEXT |  | Record the migrations up to and including NAME as applied without running them: once, for a database whose files were applied by other means. |
+
+
 ## `tuvl iam`
 
 Options for every `tuvl iam` command:
 
 | Option | Value | Default | What it does |
 |---|---|---|---|
-| `--project-dir`, `-d` | PATH | `.` | tuvl project directory |
+| `--project-dir`, `-d` | PATH |  | tuvl project directory |
 | `--email`, `-u` | TEXT |  | Administrator email to sign in as. (`TUVL_IAM_EMAIL`) |
 | `--password-stdin` |  |  | Read the administrator password from stdin (else TUVL_IAM_PASSWORD, else a prompt). |
+| `--bundle` | FILE |  | Work on a signed .tuvlpkg bundle instead of a project directory. |
+| `--verify-key` | TEXT |  | With --bundle: the trusted Ed25519 public key (file, base64 or env:NAME). Default: TUVL_BUNDLE_VERIFY_KEY. Required. |
+| `--decrypt-key` | TEXT |  | With --bundle: the X25519 private key (file, base64 or env:NAME). Default: TUVL_BUNDLE_DECRYPT_KEY. |
+| `--env-file` | FILE |  | With --bundle: the environment the bundle is served with, over the process's. |
 
 
 ### `tuvl iam app-roles assign`
@@ -1073,7 +1103,24 @@ Is every scope this project enforces granted by an active role? Exits 1 if not.
 
 ### `tuvl iam clients list`
 
-List the project's OIDCClient applications and how many roles each published.
+List the OIDCClient applications (files, and the ones an administrator registered) and how many roles each published.
+
+
+### `tuvl iam directories create`
+
+Add a directory of people.
+
+Arguments: `<directory_id>`
+
+| Option | Value | Default | What it does |
+|---|---|---|---|
+| `--name` | TEXT |  | The name people see. |
+| `--description` | TEXT |  |  |
+
+
+### `tuvl iam directories list`
+
+List the directories of people and how many people each holds.
 
 
 ### `tuvl iam export` *(toolchain)*
@@ -1190,6 +1237,7 @@ Arguments: `<email>`
 | `--phone` | TEXT |  |  |
 | `--role`, `-r` | TEXT (repeatable) |  | A role to give (repeatable). |
 | `--no-password` |  |  | Create the user with no password; give them `users invite`. |
+| `--directory` | TEXT | `default` | The directory of people to put the user in. |
 
 
 ### `tuvl iam users disable`
@@ -1220,7 +1268,7 @@ Arguments: `<email>`
 
 ### `tuvl iam users list`
 
-List users with their roles.
+List users with their directory and roles.
 
 
 ### `tuvl iam users unlock`
@@ -1228,3 +1276,51 @@ List users with their roles.
 Let a user who is made to wait after failed sign-ins try again now.
 
 Arguments: `<email>`
+
+
+### `tuvl publish` *(toolchain)*
+
+Send a signed bundle to a host's version store with a publish key, without deploying it (for CI).
+
+| Option | Value | Default | What it does |
+|---|---|---|---|
+| `--project-dir`, `-d` | DIRECTORY | `.` | The tuvl project to publish. |
+| `--bundle` | FILE |  | Send this bundle (.tuvlpkg, signed and encrypted to the host's key) as it is, instead of building one. |
+| `--url` | TEXT |  | The host (https://host). Default: TUVL_CLOUD_URL. Required. |
+| `--token-stdin` |  |  | Read the publish key from standard input. Default: TUVL_PUBLISH_TOKEN. It is never taken from an argument. |
+| `--sign-key` | TEXT |  | Sign with this Ed25519 private key (a file holding base64, or env:NAME). Default: TUVL_BUNDLE_SIGN_KEY. |
+| `--encrypt-to` | TEXT |  | The host's bundle key (X25519, a file holding base64, or base64). Default: TUVL_BUNDLE_ENCRYPT_TO. |
+| `--recipient-key-id` | TEXT |  | The host's bundle key id, as its console shows it. |
+| `--tag` | TEXT |  | The release tag; refused unless it is v<version>. Default: GITHUB_REF_NAME on a tag build, else none. |
+| `--project-version` | TEXT |  | The version the bundle carries, in place of the one in pyproject.toml (a digit first, then letters, digits and . + _ -, at most 40 characters). Not with --bundle. |
+| `--version-from-tag` |  |  | The version the bundle carries is the tag without its leading v. With --bundle: only checks that the tag is v<the bundle's version>. |
+| `--commit` | TEXT |  | The commit, for the host to show. Default: GITHUB_SHA. |
+| `--repository` | TEXT |  | The repository, for the host to show. Default: from GitHub Actions. |
+| `--ci-run` | TEXT |  | A link to the CI run. Default: from GitHub Actions. |
+| `--ui` | PATH |  | Carry this web UI folder. Default: spec.ui.dir in config.yaml. |
+| `--no-ui` |  |  | Leave the web UI out. |
+| `--allow-dirty` |  |  | Build although the working tree has uncommitted changes. |
+| `--allow-incomplete` |  |  | Build although some spec tasks are not done. |
+| `--strict` |  |  | Treat validation warnings as errors. |
+| `--json` |  |  | Print the host's answer as JSON on stdout. |
+
+
+## `tuvl reseal`
+
+
+### `tuvl reseal bundle`
+
+Sign a verified bundle again for another host or recipient; the payload stays byte for byte.
+
+Arguments: `<path>`
+
+| Option | Value | Default | What it does |
+|---|---|---|---|
+| `--output`, `-o` | FILE |  | Where the re-sealed .tuvlpkg is written. |
+| `--verify-key` | TEXT |  | The original signer's trusted Ed25519 public key: a file holding base64, a base64 literal, or env:NAME. |
+| `--decrypt-key` | TEXT |  | X25519 private key (file or env:NAME) that opens an encrypted bundle. Default: TUVL_BUNDLE_DECRYPT_KEY when set. |
+| `--sign-key` | TEXT |  | The new signer's Ed25519 private key (a file holding base64, or env:NAME). Default: TUVL_BUNDLE_SIGN_KEY. Required. |
+| `--encrypt-to` | TEXT |  | The new recipient's X25519 public key (a file holding base64, or base64). Default: TUVL_BUNDLE_ENCRYPT_TO. |
+| `--recipient-key-id` | TEXT |  | The recipient key's name in the envelope (default: its fingerprint). |
+| `--no-encrypt` |  |  | Write the payload unencrypted, on purpose. |
+| `--json` |  |  | Machine-readable result |
