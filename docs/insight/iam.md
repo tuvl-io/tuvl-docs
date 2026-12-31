@@ -97,7 +97,7 @@ or an approval with `required_scope`. The full list is in [IAM](../security/iam.
 
 ## Bootstrap
 
-When running tuvl for the first time against an empty database, use the bootstrap endpoint to create the first superadmin before any users exist. A production server mounts `/auth/bootstrap` and `/auth/admin/*` only when `iam` is in `spec.api.expose`; otherwise use `tuvl iam` or `TUVL_BOOTSTRAP_ADMIN_EMAIL` ([IAM reference](../security/iam.md#bootstrap)):
+When running `tuvl dev` for the first time against an empty database, use the bootstrap endpoint to create the first superadmin before any users exist. A production server never serves `/auth/bootstrap`: set `TUVL_BOOTSTRAP_ADMIN_EMAIL` and `TUVL_BOOTSTRAP_ADMIN_PASSWORD` for the first start, or run `tuvl iam reset-admin <email>`. It mounts `/auth/admin/*` only when `iam` is in `spec.api.expose` ([IAM reference](../security/iam.md#bootstrap)):
 
 ```bash
 curl -X POST http://localhost:8885/auth/bootstrap \

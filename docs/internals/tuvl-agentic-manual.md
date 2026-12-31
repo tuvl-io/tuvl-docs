@@ -42,7 +42,7 @@ my-project/
 ├── llms/                         # kind: AgentModel (type llm | decision)
 ├── datasources/                  # kind: DataSource
 ├── federation/                   # kind: FederationProvider
-├── clients/                      # kind: OIDCClient (a central IAM's applications)
+├── clients/                      # kind: OIDCClient (a central IAM's applications; an administrator can add more through the API)
 ├── artifacts/                    # prompt/steering/skill .md + kind: Artifact YAML
 ├── tests/                        # kind: Test; fixtures/ holds pinned run journals
 ├── fixtures/judge/               # labelled judge calibration subjects
@@ -66,7 +66,7 @@ store's `root` has to be under `./data/`, hidden, or outside the project.
 | `EmbeddingRegistry` / `EmbeddingConfig`, `CollectionRegistry` / `CollectionConfig` | Vector search |
 | `Storage` | A file store (`storage/`) for `tool.use: storage` and `ctx.storage(name)` ([storage](storage.md)) |
 | `FederationProvider` | OAuth/OIDC login; `provider: tuvl` signs in through a central tuvl IAM ([sso](sso.md)) |
-| `OIDCClient` | An application that signs in through this app as an OpenID provider ([sso](sso.md)) |
+| `OIDCClient` | An application that signs in through this app as an OpenID provider; an administrator can also register one while the app runs ([sso](sso.md#applications-added-while-it-runs)). A user is in one directory of people, and each application has `read` or `write` access to a directory, or none ([sso](sso.md#directories)) |
 | `RoleSeed` | Roles a fresh production database starts with, applied once on the first boot ([auth](auth.md#production-iam)) |
 | `EnvConfig` | The project's environment variables: description, `secret`, `required`, `default` ([environment](environment.md)) |
 | `Artifact` | Versioned assets (below) |
@@ -158,7 +158,7 @@ spec:
   models: [Order, Refund]                # allow-list for tool:db and ctx.db
   trigger:
     http:     { path: /api/refunds, method: POST, public: false, sync_timeout: 30s }   # enabled: false unmounts it
-    schedule: "0 * * * *"                # optional cron (UTC); or { cron, enabled, input: {…} }
+    schedule: "0 * * * *"                # optional cron; or { cron, enabled, input: {…}, timezone }
     tenants: [acme, globex]              # multi_tenant mode: one scheduled run per tenant
     mcp:      { enabled: true }          # optional MCP export (api.md)
     input:    { order_id: uuid, reason: str, message: str }
@@ -208,8 +208,10 @@ Every template in a `body` must reference keys produced on **every** path to tha
   carry a file. See `docs/storage.md`.
 - `http.enabled: false` keeps the route's settings but does not mount it; the workflow can still be
   started with `POST /api/workflows/{name}/runs`.
-- `schedule`: cron in UTC; each slot fires once across all workers. The object form
-  `{ cron, enabled, input }` adds an off switch and the input every scheduled run starts with —
+- `schedule`: cron, read in `timezone` (an IANA name such as `Asia/Riyadh`), else in
+  `TUVL_SCHEDULE_TIMEZONE` (UTC unless set); each slot fires once across all workers, and the run's
+  trigger holds the slot in UTC. The object form `{ cron, enabled, input, timezone }` adds an off
+  switch, the zone and the input every scheduled run starts with —
   `input` must satisfy `trigger.input` (V019). A workflow can have both an `http` trigger and a
   schedule. In `multi_tenant` mode add `tenants: [acme, …]`: each slot starts one run per tenant (see
   `docs/runtime.md`).

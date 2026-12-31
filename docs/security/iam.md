@@ -147,7 +147,7 @@ next sign-in. Users and roles that are in use can be deleted; their role links g
 
 ## Bootstrap
 
-On a fresh installation with no users, the bootstrap endpoint creates the first superadmin:
+On a development server (`tuvl dev`) with no users, the bootstrap endpoint creates the first superadmin:
 
 ```bash
 curl -X POST http://localhost:8885/auth/bootstrap \
@@ -169,9 +169,11 @@ curl -X POST http://localhost:8885/auth/bootstrap \
     Bootstrap fails with `409 Conflict` if any user already exists. It is a one-time
     setup operation intended only for empty databases.
 
-`/auth/bootstrap` and `/auth/admin/*` belong to the `iam` route group: the dev server mounts it, a
-production server only when `iam` is in `spec.api.expose`. In production, name the first administrator
-with `TUVL_BOOTSTRAP_ADMIN_EMAIL` and `TUVL_BOOTSTRAP_ADMIN_PASSWORD` and manage users with `tuvl iam`.
+From 2.3.0 a production server never serves `/auth/bootstrap`, even when `iam` is in `spec.api.expose`. Make its
+first administrator with `TUVL_BOOTSTRAP_ADMIN_EMAIL` and `TUVL_BOOTSTRAP_ADMIN_PASSWORD` (or
+`TUVL_BOOTSTRAP_ADMIN_PASSWORD_FILE`) at the first start, or with `tuvl iam reset-admin <email>` where the database
+is reachable. `/auth/admin/*` is the `iam` route group: the dev server mounts it, a production server only when
+`iam` is in `spec.api.expose`. Without it, manage users with `tuvl iam`.
 
 ---
 
@@ -320,7 +322,7 @@ import { TuvlAuth, TuvlClient } from "@tuvl/client";
 const BASE_URL = "http://localhost:8885";
 const auth = new TuvlAuth({ baseUrl: BASE_URL });
 
-// Step 1 — on a fresh install: bootstrap the first admin
+// Step 1 — on a fresh development server: bootstrap the first admin
 // (curl -X POST .../auth/bootstrap  or via the tuvl UI)
 
 // Step 2 — login

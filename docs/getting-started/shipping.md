@@ -165,17 +165,25 @@ image allowlist; a project shipped before storage existed needs `tuvl ship --for
 
 ## `tuvl deploy`: deploy to a tuvl cloud
 
-`tuvl deploy` sends the project to a hosted tuvl cloud (`https://cloud.tuvl.io` by default), which builds it and runs it in its own
-container with its own database. There is no image or cluster for you to operate. It packages the project the way
-`tuvl ship --format archive` does, uploads it, follows the build and the deployment, and prints the address.
+`tuvl deploy --prod` sends the project to a hosted tuvl cloud (`https://cloud.tuvl.io` by default), which runs it in its own
+container with its own database. There is no image or cluster for you to operate. It packages the project, uploads it,
+follows the deployment and prints the address. A cloud that takes bundles gets a signed bundle, which needs your signing
+key (`--sign-key` or `TUVL_BUNDLE_SIGN_KEY`); any other cloud gets the archive `tuvl ship --format archive` makes.
+[Deploying a bundle](../internals/bundles.md#deploying-to-a-tuvl-cloud)
+
+!!! warning "From 2.3.0, production needs `--prod`"
+    Plain `tuvl deploy` sends the working folder to the project's development sandbox, on a platform that offers one. On
+    any other platform it stops with exit code 2 before anything is sent. Add `--prod` to every script and CI job that
+    means production. `--archive` and `--bundle` imply it; `--login` and `--logout` need nothing.
+    [CLI reference](../internals/cli.md#shipping-and-operations)
 
 It needs a **client token**, which the cloud's operator makes for your account (cloud console → Customers → your account → Deploy tokens).
 A token looks like `tvc_<client id>_<secret>` and is shown once; the cloud keeps only a keyed hash, so a lost token is replaced, not recovered.
 
 ```bash
 export TUVL_CLIENT_TOKEN=tvc_...                      # or: tuvl deploy --login (saved with owner-only permissions)
-tuvl deploy --admin-email you@example.com             # package, upload, build, deploy
-echo "$TOKEN" | tuvl deploy --token-stdin             # in CI: the token from standard input
+tuvl deploy --prod --admin-email you@example.com      # package, upload, deploy
+echo "$TOKEN" | tuvl deploy --prod --token-stdin      # in CI: the token from standard input
 ```
 
 The token is never an argument and never printed, and it is sent only over https (plain http only to `localhost`).
@@ -183,24 +191,28 @@ The token is never an argument and never printed, and it is sent only over https
 ### When a deploy waits for approval
 
 From 2.1.1, a person at a terminal, or CI (`CI=true` or `GITHUB_ACTIONS=true`), deploys directly. Run by a recognised
-coding agent, or with no terminal outside CI, `tuvl deploy` keeps the archive under `.tuvl/deploy/`, prints its digest and
+coding agent, or with no terminal outside CI, `tuvl deploy --prod` keeps the archive or bundle under `.tuvl/deploy/`, prints its digest and
 exits 3. A person then runs, in their own terminal:
 
 ```bash
-tuvl approve deploy <digest>     # that archive, to that cloud, once, within 30 minutes
+tuvl approve deploy <digest>     # that archive or bundle, to that cloud, once, within 30 minutes
 ```
 
-and the deploy of exactly that archive goes through. A deploy from cron, or from a CI system that sets neither variable,
+and the deploy of exactly that file goes through. A development deploy waits the same way, with an approval of its own. A deploy from cron, or from a CI system that sets neither variable,
 needs `CI=true` set for that job. Do not set `CI` in a coding agent's shell: see
 [what the gates stop](../internals/coding-agents.md#what-each-agent-reads).
 
 | Option | What it does |
 |---|---|
+| `--prod` | Deploy to production. Without it the working folder goes to a development sandbox. |
+| `--region NAME` | The region, on a platform that has several (default `spec.deploy.region` in `config.yaml`, then the platform's own). |
 | `--url URL` | The cloud to deploy to (default `https://cloud.tuvl.io`, or `TUVL_CLOUD_URL`). |
 | `--plan NAME` | The plan for a new project (`hobby` or `standard`). The wallet must be able to pay it; if not, nothing is built. |
 | `--hostname NAME` | The name for a new deployment (default `<project>.<the cloud's base domain>`). |
 | `--admin-email EMAIL` | Create an administrator in a new app. The password is made on your machine, sealed so only the cloud can read it, and shown once at the end. `--no-admin` skips it. |
 | `--archive FILE` | Deploy an archive you already made with `tuvl ship --format archive`. |
+| `--bundle FILE` | Deploy a bundle you already have, encrypted to this cloud's key. |
+| `--sign-key KEY` | The key that signs the bundle: a file, or `env:NAME` (default `TUVL_BUNDLE_SIGN_KEY`). |
 | `--login`, `--logout` | Save or forget a token on this machine. |
 | `--no-follow` | Start the deployment and return; it keeps going on the cloud. |
 
@@ -211,8 +223,8 @@ A project name nobody owns is claimed by deploying it. A name another customer o
 Names are under the cloud's base domain (for example `shop.tuvl.app`), and each is served by one project.
 
 ```bash
-tuvl deploy --check-dns --hostname shop.tuvl.app       # is it free, and does it point at the cloud?
-tuvl deploy --set-hostname shop.tuvl.app               # serve the deployed app under this name
+tuvl deploy --prod --check-dns --hostname shop.tuvl.app       # is it free, and does it point at the cloud?
+tuvl deploy --prod --set-hostname shop.tuvl.app               # serve the deployed app under this name
 ```
 
 - `--check-dns` deploys nothing. It says whether the name is `available`, already **yours**, **taken** (used by another project, without saying which),
@@ -227,14 +239,15 @@ A customer's own domain (`app.acme.com`) is not supported yet.
 
 ### The web UI
 
-A project's UI (a folder of static files with an `index.html`, by default `ui/`) is deployed after the backend. The UI is served on
+A project's UI (a folder of static files with an `index.html`, by default `ui/`) is deployed after the backend, or inside the bundle
+when the cloud takes bundles. The UI is served on
 `<name>` and the backend on `api.<name>`; the UI's own address also hands `/api`, `/auth`, `/models` and `/health` to the backend, so a UI
 that calls its own origin needs no cross-origin setup.
 
 ```bash
-tuvl deploy --ui web/            # deploy the backend, then the UI from this folder
-tuvl deploy --ui-only            # only the UI of a project that is already running
-tuvl deploy --no-ui              # the backend only
+tuvl deploy --prod --ui web/     # deploy the backend, then the UI from this folder
+tuvl deploy --prod --ui-only     # only the UI of a project that is already running, on a cloud that takes a UI on its own
+tuvl deploy --prod --no-ui       # the backend only
 ```
 
 The folder is packed without hidden files, `serve.py`, `tests`, `specs`, `node_modules` and links, and the same files give the same
