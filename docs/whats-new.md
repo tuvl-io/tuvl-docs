@@ -8,6 +8,123 @@ journaled**, and projects are built **spec-first**. The full list of changes is 
     tuvl is licensed under the **Apache License, Version 2.0**, which includes an express patent grant.
     Using, modifying and selling software built on tuvl is free. [The license](license.md)
 
+## New in 2.3.0
+
+**A host can run a signed bundle with its own resources**, **the central sign-in becomes a directory in which applications
+manage their own people**, and **`tuvl deploy` gets a development deploy**.
+Install it with `uv tool install "tuvl[standard]==2.3.0"` (or `pip install "tuvl[standard]==2.3.0"`); `@tuvl/client`
+2.2.0 stays the current browser client and works with a 2.3 server unchanged.
+
+!!! warning "Before you upgrade from 2.2.0"
+    Check first, with the new tuvl: `uvx --from "tuvl[standard]==2.3.0" tuvl upgrade project --to 2.3.0 --check`
+    reports, with the file and line, the points it can read from your project's files (not `tzdata` or the signing
+    key), and `tuvl upgrade project --to 2.3.0` applies the automatic ones. [Upgrading a project](internals/project.md#upgrading-a-project)
+
+    - **Plain `tuvl deploy` is now a development deploy.** Production needs `tuvl deploy --prod`: change every CI job,
+      script and runbook that runs `tuvl deploy` and means production. `--archive` and `--bundle` imply `--prod`.
+    - **A production server never serves `POST /auth/bootstrap`**, even when it exposes `iam`. Make the first
+      administrator with `TUVL_BOOTSTRAP_ADMIN_EMAIL` and `TUVL_BOOTSTRAP_ADMIN_PASSWORD` at the first start, or with
+      `tuvl iam reset-admin <email>`. A server that already has an administrator needs nothing.
+    - **A web UI served from a bundle is not shown in a frame of another site** until `TUVL_UI_FRAME_ANCESTORS` names
+      its parents (`scheme://host[:port]`, separated by commas).
+    - **On an OpenID provider, `tuvl lint project --strict` can turn red.** A workflow that any signed-in person may start
+      is now a warning: give it a `required_scope` or a `required_group`, or mark it `public`. `tuvl lint project` shows
+      this one; the upgrade check does not.
+    - **Run `tuvl generate lock` once after the upgrade.** `tuvl.lock` records the tuvl version, so `tuvl ship` stops
+      (V024) until it is regenerated.
+    - **`tuvl ship --format bundle` also packs the non-Python files under `agents/`.** A file there over 5 MiB stops the
+      ship: keep large files out of `agents/`.
+    - **`tzdata` is a new dependency** of `tuvl`, so schedule time zones resolve the same way on every system.
+    - **A production deploy to a cloud that takes bundles needs your signing key** (`--sign-key` or
+      `TUVL_BUNDLE_SIGN_KEY`). Any other cloud gets the archive as before.
+    - **A `FederationProvider` file whose `enabled` is neither `true` nor `false` no longer loads.** The text `"false"` in
+      quotes now means off; before, it left the provider on.
+
+    Nothing has to be run for the database: the engine adds the tables and columns of the central sign-in at its first
+    start. In a project, run `tuvl update skills` to get the updated skills. From a 2.3.0 beta, the first four points
+    apply. Every point, with its detail, is in the [changelog](https://github.com/tuvl-io/tuvl/blob/main/CHANGELOG.md).
+
+**Deploying**
+
+- **A development deploy.** On a platform that offers one, `tuvl deploy` sends the working folder to the project's
+  development sandbox and prints its address. Files git ignores, environment files and key files are never packed. A
+  platform without development sandboxes stops the command before anything is sent.
+  [CLI reference](internals/cli.md#shipping-and-operations)
+- **Regions.** `--region` names the region of a platform that has several, for both kinds of deploy; a project can keep it
+  in `config.yaml` as `spec.deploy.region`.
+- **Bundles to a cloud.** `tuvl deploy --prod` sends a signed bundle, with the web UI inside, to a cloud that takes one.
+  [Deploying to a tuvl cloud](internals/bundles.md#deploying-to-a-tuvl-cloud)
+- **Releases from CI.** `tuvl publish` sends a signed bundle to a host's version store without deploying it.
+  `--version-from-tag` takes the version from the git tag, and a bundle records the commit and tag it was built from.
+  [Publishing a version](internals/bundles.md#publishing-a-version)
+
+**Plugin bundles**
+
+- **A bundle names what the app needs**: its datasources, stores, models, outbound hosts and schedules. It carries the
+  app's migrations, the files its `code` agents read and its web UI, which it serves on the API's origin.
+  [The manifest](internals/bundles.md#bundle-manifestjson), [a web UI in the bundle](internals/bundles.md#a-web-ui-in-the-bundle)
+- **For hosts.** A host supplies the datasources, stores and models at start, re-seals a verified bundle for its own
+  workers and asks the app when it may sleep. [Resources from the host](internals/bundles.md#resources-from-the-host),
+  [re-sealing](internals/bundles.md#re-sealing-for-another-signer-or-recipient),
+  [sleeping an idle app](internals/bundles.md#sleeping-an-idle-app)
+- **Schema migrations.** `tuvl db migrate` applies the pending `migrations/*.sql` of a project or a bundle, each once,
+  before a release starts. [App schema migrations](internals/migrations.md)
+- **`tuvl iam --bundle`** manages the users of an app that has no project folder.
+  [Maintenance tasks](internals/bundles.md#embedding-maintenance-tasks)
+
+**Central IAM and single sign-on**
+
+- **Applications manage their own people.** A client with a `directory` block creates and invites its own users, gives
+  them its roles, and removes a user it created who has not signed in yet. [Users an application creates](internals/sso.md#users-an-application-creates)
+- **`require_role`** turns away a person who holds none of an application's roles.
+  [Only users who hold a role](internals/sso.md#only-users-who-hold-a-role)
+- **The sign-in form on the application's own page.** The central IAM still holds the accounts and checks the password.
+  [The application's own sign-in page](internals/sso.md#the-applications-own-sign-in-page)
+- **Applications are added while the IAM runs**, with no file and no restart.
+  [Applications added while it runs](internals/sso.md#applications-added-while-it-runs)
+- **Directories.** A person is in exactly one directory, and each application is given access to the directories it needs.
+  [Directories](internals/sso.md#directories)
+- **Who holds which role.** The people list filters by role and by the client that made a person, and can carry each
+  person's client roles. The IAM records who gave a client role and when, and `GET /auth/me` gives a person their own.
+  [What an administrator sees](internals/sso.md#what-an-administrator-sees)
+- **The account chooser.** `prompt: select_account` in a `FederationProvider` file makes a provider such as Google ask
+  which account to use. [Federation providers](internals/auth.md#5-federation-providers)
+
+**Runtime and operations**
+
+- Scheduled workflows follow a time zone (`trigger.schedule.timezone`) and can catch up after a late start
+  (`TUVL_SCHEDULE_CATCH_UP_SECONDS`). [Scheduler](internals/runtime.md#scheduler)
+- `TUVL_TELEMETRY_EXPORTER=none` keeps trace ids in the logs without exporting.
+  [Tracing without exporting](internals/observability.md#tracing-without-exporting)
+- `TUVL_REDIS_KEY_PREFIX` sets the start of every key tuvl writes to Redis.
+- Webhooks and the `http` tool's `{{ }}` host can go through an outbound proxy (`TUVL_OUTBOUND_PROXY`).
+  [Webhooks](internals/webhooks.md#security)
+- `tuvl check storage` tests the two behaviours that differ between S3-compatible services.
+  [Blob storage](internals/storage.md)
+
+**Coding agents and tooling**
+
+- `tuvl upgrade project` and the `tuvl-upgrade` skill cover 2.2 to 2.3.
+- `tuvl lint project --strict` no longer fails a project that has no model; it is a note now.
+- Insight can open behind a front that has signed the person in (`TUVL_DEV_TRUSTED_SUBJECT_HEADER`, development mode
+  only). Use it only behind a front that removes the header from incoming requests.
+
+**Fixed**
+
+- Federated sign-in works when the app is served under a path prefix.
+- Signing out, removing a person or removing an application no longer fails with a server error while the same sign-in
+  is refreshed, and neither does a refresh token that several requests present at once.
+- A person the central IAM turns away after one of its federation providers sees a page with a link back to the sign-in
+  page, not a JSON error.
+- `tuvl ship` refuses a `Storage` file with a written-out credential; before, the build passed and the app failed when it
+  loaded the store.
+
+**Security**
+
+- **The one-time setup route is served by a development server only.** Before, a production server that exposed `iam`
+  served it, and until the first administrator existed anyone who reached the server could become administrator.
+- **`tuvl-insight` needs `pypdf>=7.2.0`**, which fixes an advisory about crafted PDF files.
+
 ## New in 2.2.0
 
 **One tuvl application can be the sign-in for all the others**, and **a project can ship as one signed, encrypted

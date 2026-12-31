@@ -52,7 +52,9 @@ cp .env.example .env                  # POSTGRES_*, REDIS_*, TUVL_SIGNING_KEY (t
 tuvl serve app -p 8897 -d .
 ```
 
-1. `POST /auth/bootstrap` once to create the administrator, then sign in at `/auth/token`.
+1. Create the administrator, then sign in at `/auth/token`. On the image (tuvl 2.0), `POST /auth/bootstrap` once. With
+    `tuvl serve app` on tuvl 2.3 or later that route is not served: set `TUVL_BOOTSTRAP_ADMIN_EMAIL` and
+    `TUVL_BOOTSTRAP_ADMIN_PASSWORD` before the first start, or run `tuvl iam reset-admin <email>`.
 2. Administration is workflows, started by an administrator. With `TUVL_URL` and `TUVL_TOKEN` set:
 
     ```bash
